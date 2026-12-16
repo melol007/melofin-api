@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import root_router
 from app.core.config import APP_VERSION, Settings, get_settings
 from app.core.errors import ErrorResponse, register_error_handlers
+from app.core.rate_limit import RateLimitMiddleware
 from app.core.uploads import UploadGuardMiddleware
 
 
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     # O último adicionado é o mais externo: o CORS precisa envolver os demais.
     app.add_middleware(UploadGuardMiddleware, max_request_bytes=settings.max_request_bytes)
+    app.add_middleware(RateLimitMiddleware)  # antes de ler o corpo
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_allowed_origins),

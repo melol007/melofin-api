@@ -1,0 +1,20 @@
+# Blueprint do Render (plano Free). O serviço hiberna sem tráfego e o filesystem é efêmero.
+# A versão do Python vem de .python-version; não defina PYTHON_VERSION sem a versão completa.
+services:
+  - type: web
+    name: melofin-api
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    # Um único processo: o limite de requisições e o cache ficam em memória.
+    # Sem access log, para não guardar IP nem histórico de requisições.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
+    healthCheckPath: /healthz
+    envVars:
+      - key: MELOFIN_ENVIRONMENT
+        value: production
+      - key: MELOFIN_CORS_ALLOWED_ORIGINS
+        value: https://melofin.tech,https://www.melofin.tech
+      # Os termos da brapi restringem redistribuir os dados. Ligue só com autorização.
+      - key: MELOFIN_MARKET_FEED_ENABLED
+        value: "false"

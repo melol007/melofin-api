@@ -1,0 +1,141 @@
+# melofin-api
+
+API de triagem fiscal, conciliação e auditoria, com FastAPI e Python 3.12. É um projeto de
+portfólio voltado a controladoria, auditoria, FP&A e TaxTech.
+
+**É uma ferramenta de triagem e de preparação de workpapers, não um sistema de registro
+contábil.** Nenhuma rota efetua pagamento, altera ERP, transmite obrigação, consulta a SEFAZ
+ou emite parecer tributário. Todo resultado precisa de revisão humana.
+
+## Rotas
+
+A documentação interativa fica em `/docs`.
+
+| Rota | Entrada | Saída |
+|---|---|---|
+| `GET /healthz`, `GET /api/v1/health` | — | estado do serviço |
+| `POST /api/v1/fiscal/nfe/analyze` | `file`: XML de NF-e/NFC-e 4.00 ou ZIP de XMLs | campos ausentes, divergências aritméticas, duplicidades |
+| `POST /api/v1/rtc/check` | `file`: XML; `reference_date` opcional | alertas de regras IBS/CBS versionadas, com fonte e vigência |
+| `POST /api/v1/reconciliation/ofx-csv` | `ofx_file`, `csv_file` | sugestões de conciliação, ambiguidades e não conciliados |
+| `POST /api/v1/audit/journal-anomalies` | `file`: CSV; `seed` e limiares | exceções e amostra reproduzível |
+| `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
+| `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
+
+Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace.
+
+Exemplo com um razão fictício em `razao.csv`:
+
+```
+data;valor;documento;fornecedor
+14/03/2026;5.000,00;NF 123;Fornecedor Ficticio Ltda
+```
+
+```bash
+curl -F "file=@razao.csv" -F "seed=42" http://127.0.0.1:8000/api/v1/audit/journal-anomalies
+```
+
+Quando cabeçalhos, decimais ou datas do CSV são ambíguos, a API responde 422 e pede o
+mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e afins).
+
+## Privacidade e retenção zero
+
+- Os arquivos são processados em memória e descartados após a resposta. Não há banco de dados
+  nem gravação de uploads ou resultados.
+- Logs não recebem conteúdo de arquivos, CPF/CNPJ, dados bancários ou chave de acesso. O access
+  log fica desligado na configuração de deploy.
+- Respostas de upload usam `Cache-Control: no-store`.
+- Conciliação, auditoria e AP não devolvem nomes, memos ou contas: identificam registros pela
+  linha ou posição. A análise de NF-e devolve número, série e chave mascarada.
+- XML com DTD ou entidade externa é recusado. ZIPs são lidos sem extração para o disco, com
+  limites de quantidade, tamanho e compressão.
+
+O serviço é público e demonstrativo. **Envie apenas dados fictícios.** A infraestrutura de
+hospedagem tem suas próprias políticas, fora do controle desta aplicação.
+
+## Limites
+
+| Item | Limite |
+|---|---|
+| Arquivo / requisição | 5 MiB / 10 MiB |
+| ZIP | 100 membros, 2 MiB cada, 20 MiB descompactado, razão 100 |
+| CSV e OFX | 20.000 linhas ou lançamentos |
+| Envios (`POST`) | 30 por minuto por cliente, 120 no total |
+
+O limite por cliente usa `X-Forwarded-For`, que pode ser falsificado; só o teto global é
+garantido. Os contadores zeram quando o processo reinicia.
+
+## Limitações
+
+- Não valida XSD nem assinatura e não consulta autorização de documentos.
+- A composição do `vNF` não é conferida. A tolerância aritmética por item é um critério interno.
+- O catálogo RTC tem **uma regra** (presença do grupo `IBSCBS`, NT 2025.002-RTC v1.61), com
+  vigência registrada até **31/12/2026**. Depois disso, deixa de se aplicar até ser revisada.
+  Na própria NT, a data de ativação dessa validação em produção é incerta.
+- Não há alíquotas, enquadramento ou crédito de IBS/CBS/IS.
+- Conciliação e AP são heurísticas, não calibradas com dados reais. Parciais exigem o número do
+  documento no extrato. O OFX não foi testado com arquivos de um banco real.
+- O CSV aceita uma coluna de valor com sinal; débito e crédito separados não são suportados.
+- Sinais de auditoria, inclusive Benford, não provam erro nem fraude.
+- CT-e e NFS-e ainda não são suportados.
+
+## Arquitetura
+
+```
+app/
+  main.py      criação da aplicação e middlewares
+  core/        configuração, erros, upload, ZIP, limite de requisições
+  api/         rotas HTTP
+  schemas/     contratos de entrada e saída
+  modules/     lógica de negócio: fiscal, rtc, reconciliation, audit, ap, market
+  rules/rtc/   catálogo de regras versionado (JSON)
+tests/         testes com dados sintéticos
+```
+
+Valores financeiros dos arquivos usam `Decimal`. Não há IA generativa em tempo de execução.
+
+## Execução local
+
+No PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+## Configuração
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `MELOFIN_ENVIRONMENT` | `development` | `development`, `test` ou `production` |
+| `MELOFIN_CORS_ALLOWED_ORIGINS` | `https://melofin.tech,https://www.melofin.tech` | lista separada por vírgulas; `*` é recusado |
+| `MELOFIN_MARKET_FEED_ENABLED` | `true` (`false` no `render.yaml`) | `false` devolve cotações fictícias |
+| `MELOFIN_MAX_UPLOAD_BYTES` | `5242880` | limite por arquivo |
+| `MELOFIN_MAX_REQUEST_BYTES` | `10485760` | limite por requisição |
+
+### Cotações
+
+Com o feed ligado, a API consulta a [brapi](https://brapi.dev) para PETR4, MGLU3, VALE3 e
+ITUB4, com cache de 4 horas. Os
+[termos da brapi](https://brapi.dev/legal/terms-of-use) restringem a redistribuição dos dados:
+obtenha autorização antes de ligar o feed em um serviço público.
+
+## Deploy no Render (Free)
+
+O [render.yaml](render.yaml) descreve o serviço. No painel do Render, crie um Blueprint a
+partir do repositório.
+
+- O serviço hiberna após 15 minutos sem tráfego e leva cerca de um minuto para acordar. Não há
+  keep-alive artificial.
+- O filesystem é efêmero, e o cache de cotações se perde a cada reinício.
+
+Checklist:
+
+- [ ] `pytest` passando no commit publicado
+- [ ] `/healthz` responde com `"environment": "production"`
+- [ ] `/api/v1/market/quotes` responde com `"mode": "demonstration"`
+- [ ] Um upload fictício funciona e a resposta tem `Cache-Control: no-store`
+- [ ] CORS aceita `https://melofin.tech` e recusa outras origens
+- [ ] Conferir qual IP chega em `X-Forwarded-For`
+- [ ] Revisar a vigência do catálogo RTC
