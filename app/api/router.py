@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.api import fiscal, rtc
+from app.api import fiscal, reconciliation, rtc
 from app.core.config import APP_VERSION
 
 
@@ -25,6 +25,7 @@ class ApiHealthResponse(BaseModel):
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(fiscal.router)
 api_v1_router.include_router(rtc.router)
+api_v1_router.include_router(reconciliation.router)
 
 
 @api_v1_router.get("/health", tags=["health"], summary="Metadados mínimos de saúde")
