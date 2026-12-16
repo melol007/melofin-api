@@ -6,7 +6,7 @@ problemas em campos viram `issues`. Nenhum dos dois carrega conteúdo do arquivo
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -61,6 +61,12 @@ class NFeTotals:
 
 
 @dataclass(frozen=True)
+class NFeInstallment:
+    due_date: date | None  # cobr/dup/dVenc
+    amount: Decimal | None  # cobr/dup/vDup
+
+
+@dataclass(frozen=True)
 class NFeDocument:
     model: Literal["55", "65"]
     version: str
@@ -78,6 +84,8 @@ class NFeDocument:
     tax_regime: str | None = None  # emit/CRT, como veio no XML
     purpose: str | None = None  # ide/finNFe
     destination: str | None = None  # ide/idDest
+    issuer_name: str | None = field(default=None, repr=False)
+    installments: tuple[NFeInstallment, ...] = ()
 
     @property
     def masked_access_key(self) -> str | None:
@@ -161,6 +169,27 @@ class _Reader:
             self.issues.append(ParseIssue("invalid_value", path))
             return None
         return parsed
+
+    def day(self, parent: etree._Element | None, name: str, path: str) -> date | None:
+        value = self.text(parent, name, path)
+        if value is None:
+            return None
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            self.issues.append(ParseIssue("invalid_value", path))
+            return None
+
+    def installments(self, info: etree._Element) -> tuple[NFeInstallment, ...]:
+        billing = self.child(info, "cobr", "cobr")  # grupo opcional
+        found = [] if billing is None else self.children(billing, "dup")
+        return tuple(
+            NFeInstallment(
+                self.day(dup, "dVenc", f"cobr/dup[{n}]/dVenc"),
+                self.decimal(dup, "vDup", f"cobr/dup[{n}]/vDup"),
+            )
+            for n, dup in enumerate(found, start=1)
+        )
 
     def tax_id(self, parent: etree._Element | None, path: str) -> str | None:
         return self.text(parent, "CNPJ", f"{path}/CNPJ") or self.text(parent, "CPF", f"{path}/CPF")
@@ -277,6 +306,8 @@ def parse_nfe(data: bytes) -> NFeDocument:
         tax_regime=reader.text(emit, "CRT", "emit/CRT"),
         purpose=reader.text(ide, "finNFe", "ide/finNFe"),
         destination=reader.text(ide, "idDest", "ide/idDest"),
+        issuer_name=reader.text(emit, "xNome", "emit/xNome"),
+        installments=reader.installments(info),
         # Por último: as leituras acima ainda podem registrar problemas.
         issues=tuple(reader.issues),
     )

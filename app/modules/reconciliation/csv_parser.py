@@ -30,7 +30,12 @@ _ALIASES = {
     "description": {"descricao", "historico", "description", "memo"},
     "document": {"documento", "numero documento", "nota fiscal", "nf", "document"},
     "counterparty": {"fornecedor", "cliente", "favorecido", "contraparte", "counterparty"},
+    "account": {"conta", "conta contabil", "account"},
+    "due_date": {"vencimento", "data vencimento", "data de vencimento", "due date"},
+    "tax_id": {"cnpj", "cnpj fornecedor", "cnpj cpf", "cpf cnpj", "tax id"},
 }
+# Ambíguos, não bloqueiam a leitura: ficam sem uso até serem mapeados.
+_LENIENT_FIELDS = {"account", "due_date", "tax_id"}
 _NUMBER = {
     "br": re.compile(r"([0-9]{1,3}(\.[0-9]{3})+|[0-9]{1,15})(,[0-9]{1,2})?"),
     "en": re.compile(r"([0-9]{1,3}(,[0-9]{3})+|[0-9]{1,15})(\.[0-9]{1,2})?"),
@@ -62,6 +67,10 @@ class CsvRow:
     description: str | None = field(default=None, repr=False)
     document: str | None = field(default=None, repr=False)
     counterparty: str | None = field(default=None, repr=False)
+    account: str | None = field(default=None, repr=False)
+    due_date: date | None = None
+    invalid_due_date: bool = False  # preenchido, mas ilegível
+    tax_id: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -124,7 +133,11 @@ def _map_columns(headers: list[str], mapping: Mapping[str, str]) -> dict[str, in
             matches = [i for i, name in enumerate(names) if name in aliases]
         if len(matches) == 1:
             columns[canonical] = matches[0]
-        elif matches or canonical in mapping or canonical in REQUIRED_FIELDS:
+        elif (
+            (matches and canonical not in _LENIENT_FIELDS)
+            or canonical in mapping
+            or canonical in REQUIRED_FIELDS
+        ):
             unresolved.append(canonical)
     if unresolved:
         raise CsvError("mapping_required", unresolved)
@@ -231,7 +244,8 @@ def parse_csv(
     if decimal_format is None:
         decimal_format = _detect_decimal_format([c[columns["amount"]] for c in complete])
     if date_format is None:
-        date_format = _detect_date_format([c[columns["date"]] for c in complete])
+        dated = [columns[name] for name in ("date", "due_date") if name in columns]
+        date_format = _detect_date_format([c[i] for c in complete for i in dated])
 
     rows: list[CsvRow] = []
     issues: list[RowIssue] = []
@@ -249,9 +263,14 @@ def parse_csv(
             continue
         texts = {
             name: cells[columns[name]] or None
-            for name in ("description", "document", "counterparty")
+            for name in ("description", "document", "counterparty", "account", "tax_id")
             if name in columns
         }
+        raw_due = cells[columns["due_date"]] if "due_date" in columns else ""
+        # Só com vencimentos ISO e datas em barra (ou o inverso) o formato difere.
+        due = _parse_date(raw_due, date_format) or _parse_date(raw_due, "iso")
+        texts["due_date"] = due
+        texts["invalid_due_date"] = bool(raw_due) and due is None
         rows.append(CsvRow(line, parsed_date, amount, **texts))
 
     return CsvResult(tuple(rows), tuple(issues), delimiter, decimal_format, date_format)
