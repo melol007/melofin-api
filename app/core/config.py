@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     max_request_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=25 * 1024 * 1024)
     max_upload_files: int = Field(default=5, gt=0, le=20)
 
+    # False: /market/quotes devolve só dados fictícios e não chama a fonte externa.
+    market_feed_enabled: bool = True
+
     @model_validator(mode="after")
     def check_upload_limits(self) -> Self:
         if self.max_upload_bytes > self.max_request_bytes:
