@@ -79,6 +79,18 @@ def csv(*lines: str, name: str = "f.csv") -> tuple[str, bytes]:
         ("ANUIDADE DIFERENCIADA", "tarifas", "medium"),
         ("BARBEARIA DO JOAO", "outros", "low"),
         ("POSTO E RESTAURANTE", "alimentacao", "low"),
+        ("Atacado Esperança 12", "alimentacao", "high"),
+        ("99 Food *Pedido", "alimentacao", "high"),
+        ("99 *Corrida", "transporte", "high"),
+        ("PG *Dia 0231", "alimentacao", "high"),
+        ("Amazon Prime", "assinaturas", "high"),
+        ("Azul Seguros", "seguros", "high"),
+        ("Azul Linhas Aereas", "transporte", "high"),
+        ("Drogaria São Paulo", "saude", "high"),
+        ("Magazine Luiza", "compras", "high"),
+        ("C&A Modas", "compras", "high"),
+        ("BOM DIA BAZAR", "outros", "low"),
+        ("LOJA 99", "compras", "medium"),
     ],
 )
 def test_categories_are_explained_by_a_term(text, category, confidence):

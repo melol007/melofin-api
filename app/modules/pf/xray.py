@@ -84,10 +84,13 @@ def merchant_key(text: str) -> str:
 def _compile_terms() -> list[tuple[bool, str, str, re.Pattern[str]]]:
     terms = []
     for category, rules in RULES["categories"].items():
-        for is_merchant, key in ((True, "merchants"), (False, "words")):
-            for term in rules[key]:
+        for is_merchant, key in ((True, "merchants"), (False, "words"), (True, "prefixes")):
+            for term in rules.get(key, ()):
                 end = "" if term == "PSICOLOG" else r"(?![A-Z0-9])"
-                pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(term)}{end}")
+                # Termos curtos e comuns ("DIA", "99") só valem no começo da descrição,
+                # depois de um eventual prefixo de maquininha como "PG *".
+                start = r"^(?:[A-Z]{2,3} ?\* ?)?" if key == "prefixes" else r"(?<![A-Z0-9])"
+                pattern = re.compile(rf"{start}{re.escape(term)}{end}")
                 terms.append((is_merchant, category, term, pattern))
     return terms
 
@@ -105,7 +108,10 @@ def categorize(text: str) -> tuple[str, Confidence, str | None]:
     if not found:
         return OTHER, "low", None
     is_merchant, _, category, term = max(found)
-    rivals = {c for merchant, _, c, _ in found if merchant == is_merchant} - {category}
+    # Um termo contido no vencedor ("AMAZON" em "AMAZON PRIME") não é uma segunda opinião.
+    rivals = {
+        c for merchant, _, c, other in found if merchant == is_merchant and other not in term
+    } - {category}
     if rivals:
         return category, "low", term
     return category, "high" if is_merchant else "medium", term

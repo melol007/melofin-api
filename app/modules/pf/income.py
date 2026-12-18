@@ -12,6 +12,7 @@ CATEGORY_LIMITS = {
     "transporte": ("essenciais", 15), "saude": ("essenciais", 10),
     "educacao": ("essenciais", 10), "lazer": ("estilo_de_vida", 10),
     "assinaturas": ("estilo_de_vida", 5), "compras": ("estilo_de_vida", 10),
+    "seguros": ("essenciais", 10),
     "tarifas": ("estilo_de_vida", 1), "outros": ("estilo_de_vida", 5),
 }  # fmt: skip
 GROUP_LIMITS = {"essenciais": 50, "estilo_de_vida": 30, "poupanca": 20}

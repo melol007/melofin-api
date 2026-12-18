@@ -14,7 +14,7 @@ _PRODUCTS = {"poupanca": "Poupança", "cdb": "CDB", "tesouro_selic": "Tesouro Se
 CATEGORIES = {
     "alimentacao": "Alimentação", "moradia": "Moradia", "transporte": "Transporte",
     "saude": "Saúde", "educacao": "Educação", "lazer": "Lazer", "assinaturas": "Assinaturas",
-    "compras": "Compras", "tarifas": "Tarifas", "outros": "Outros",
+    "compras": "Compras", "seguros": "Seguros", "tarifas": "Tarifas", "outros": "Outros",
 }  # fmt: skip
 _ICON_BY_LABEL = {label: key for key, label in CATEGORIES.items()}
 _GROUPS = {"essenciais": "Essenciais", "estilo_de_vida": "Estilo de vida", "poupanca": "Sobra para poupar"}
