@@ -101,6 +101,7 @@ NEWFILEUID:NONE
 
 JSON_REQUESTS = {
     "financing": {"asset_value": "1500.00", "down_payment": "300.00", "rate_percent": "1", "rate_period": "monthly", "term_months": 3, "system": "both", "monthly_income": "5000.00"},
+    "goals": {"initial_amount": "1000.00", "monthly_contribution": "500.00", "months": 3, "target_amount": "2500.00", "rates": {"selic_annual_percent": "10", "tr_monthly_percent": "0", "cdi_annual_percent": "9.9", "cdb_percent_of_cdi": "100"}},
 }
 
 RESPONSES = {
@@ -523,6 +524,149 @@ RESPONSES = {
     "Simulação: não é proposta, oferta nem aprovação de crédito.",
     "Não inclui seguros, tarifas, IOF ou correção do saldo (TR, IPCA); não é o CET.",
     "O contrato da instituição pode usar outra data, contagem de dias ou arredondamento."
+  ]
+}
+"""),
+    "goals": json.loads(r"""
+{
+  "rules_version": "2026.12.18-1",
+  "rules_consulted_on": "2026-12-18",
+  "solved_for": "balance",
+  "scenarios": [
+    {
+      "product": "poupanca",
+      "monthly_rate_percent": "0.50000000",
+      "target_reached": true,
+      "months": 3,
+      "monthly_contribution": "500.00",
+      "total_contributed": "2500.00",
+      "gross_balance": "2522.59",
+      "iof": "0.00",
+      "income_tax": "0.00",
+      "custody_fee": "0.00",
+      "net_balance": "2522.59",
+      "net_gain": "22.59",
+      "evolution": [
+        {
+          "month": 1,
+          "contributed": "1500.00",
+          "gross_balance": "1505.00"
+        },
+        {
+          "month": 2,
+          "contributed": "2000.00",
+          "gross_balance": "2012.53"
+        },
+        {
+          "month": 3,
+          "contributed": "2500.00",
+          "gross_balance": "2522.59"
+        }
+      ]
+    },
+    {
+      "product": "cdb",
+      "monthly_rate_percent": "0.78977469",
+      "target_reached": true,
+      "months": 3,
+      "monthly_contribution": "500.00",
+      "total_contributed": "2500.00",
+      "gross_balance": "2535.76",
+      "iof": "0.00",
+      "income_tax": "8.05",
+      "custody_fee": "0.00",
+      "net_balance": "2527.71",
+      "net_gain": "27.71",
+      "evolution": [
+        {
+          "month": 1,
+          "contributed": "1500.00",
+          "gross_balance": "1507.90"
+        },
+        {
+          "month": 2,
+          "contributed": "2000.00",
+          "gross_balance": "2019.81"
+        },
+        {
+          "month": 3,
+          "contributed": "2500.00",
+          "gross_balance": "2535.76"
+        }
+      ]
+    },
+    {
+      "product": "tesouro_selic",
+      "monthly_rate_percent": "0.79741404",
+      "target_reached": true,
+      "months": 3,
+      "monthly_contribution": "500.00",
+      "total_contributed": "2500.00",
+      "gross_balance": "2536.11",
+      "iof": "0.00",
+      "income_tax": "8.12",
+      "custody_fee": "0.00",
+      "net_balance": "2527.99",
+      "net_gain": "27.99",
+      "evolution": [
+        {
+          "month": 1,
+          "contributed": "1500.00",
+          "gross_balance": "1507.97"
+        },
+        {
+          "month": 2,
+          "contributed": "2000.00",
+          "gross_balance": "2020.00"
+        },
+        {
+          "month": 3,
+          "contributed": "2500.00",
+          "gross_balance": "2536.11"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "lei-11033",
+      "title": "Lei 11.033/2004, art. 1º: alíquotas do IR por prazo",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm"
+    },
+    {
+      "id": "in-rfb-1585",
+      "title": "IN RFB 1.585/2015: IR sobre o rendimento líquido de IOF (art. 46) e isenção da poupança",
+      "url": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/67494"
+    },
+    {
+      "id": "decreto-6306",
+      "title": "Decreto 6.306/2007, art. 32 e Anexo: IOF em resgate antes de 30 dias",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306.htm"
+    },
+    {
+      "id": "lei-8177",
+      "title": "Lei 8.177/1991, art. 12 (redação da Lei 12.703/2012): remuneração da poupança",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8177.htm"
+    },
+    {
+      "id": "b3-tesouro",
+      "title": "B3: tarifas do Tesouro Direto (custódia)",
+      "url": "https://www.b3.com.br/pt_br/produtos-e-servicos/tarifas/tarifas-de-tesouro-direto/"
+    }
+  ],
+  "assumptions": [
+    "Valor inicial no mês zero; aportes ao fim de cada mês; resgate total no fim.",
+    "Prazo de cada aporte em meses x 365 / 12 dias; com meses inteiros, o IOF é zero.",
+    "A meta é comparada com o saldo líquido.",
+    "Poupança: aportes na mesma data de aniversário; isenta de IR e sem IOF.",
+    "CDB: percentual do CDI constante, meses de 21 dias úteis, sem taxas.",
+    "Tesouro Selic: rende a Selic informada, sem ágio ou deságio; custódia calculada como se não houvesse outro Tesouro Selic no mesmo CPF."
+  ],
+  "limitations": [
+    "Cenários ilustrativos: não são promessa de rendimento nem recomendação de investimento.",
+    "As taxas informadas são mantidas constantes; na prática, elas mudam.",
+    "Regras tributárias vigentes na data da consulta; mudanças futuras não são previstas.",
+    "Não considera inflação, risco de crédito, cobertura do FGC, preço de mercado nem come-cotas."
   ]
 }
 """),

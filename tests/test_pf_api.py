@@ -95,3 +95,63 @@ def test_malformed_json_is_a_validation_error(client):
 def test_route_is_documented(client):
     operation = client.get("/openapi.json").json()["paths"][URL]["post"]
     assert {"200", "413", "422", "429", "500"} <= set(operation["responses"])
+
+
+GOALS_URL = "/api/v1/pf/metas"
+GOAL = JSON_REQUESTS["goals"]
+
+
+def plan(client, **changes):
+    body = {key: value for key, value in {**GOAL, **changes}.items() if value is not None}
+    return client.post(GOALS_URL, json=body)
+
+
+def test_goal_example_is_the_real_response(client):
+    response = plan(client)
+    assert response.status_code == 200
+    assert response.json() == RESPONSES["goals"]
+
+
+def test_goal_solves_the_missing_value(client):
+    body = plan(client, monthly_contribution=None).json()
+    assert body["solved_for"] == "monthly_contribution"
+    assert all(item["target_reached"] for item in body["scenarios"])
+    body = plan(client, months=None).json()
+    assert body["solved_for"] == "months"
+    assert all(item["months"] > 0 for item in body["scenarios"])
+
+
+def test_goal_out_of_reach_has_no_balance(client):
+    body = plan(client, months=None, monthly_contribution="0", initial_amount="0").json()
+    for item in body["scenarios"]:
+        assert (item["target_reached"], item["months"], item["net_balance"]) == (False, None, None)
+
+
+def test_goal_without_target_is_a_projection(client):
+    scenarios = plan(client, target_amount=None).json()["scenarios"]
+    assert [item["product"] for item in scenarios] == ["poupanca", "cdb", "tesouro_selic"]
+    assert {item["target_reached"] for item in scenarios} == {None}
+
+
+def test_goal_only_computes_scenarios_with_their_rates(client):
+    body = plan(client, rates={"selic_annual_percent": "10"}).json()
+    assert [item["product"] for item in body["scenarios"]] == ["tesouro_selic"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"rates": {}}, "no_scenario"),
+        ({"rates": {"cdi_annual_percent": "10"}}, "no_scenario"),
+        ({"rates": {"selic_annual_percent": "-1"}}, "validation_error"),
+        ({"rates": {"selic_annual_percent": "101"}}, "validation_error"),
+        ({"months": 601}, "validation_error"),
+        ({"months": 0}, "validation_error"),
+        ({"target_amount": "0"}, "validation_error"),
+        ({"monthly_contribution": "-1"}, "validation_error"),
+        ({"months": None, "target_amount": None}, "validation_error"),
+    ],
+)
+def test_goal_invalid_requests(client, changes, code):
+    response = plan(client, **changes)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, code)

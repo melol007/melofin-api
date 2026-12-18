@@ -28,6 +28,7 @@ include = ["app*"]
 
 [tool.setuptools.package-data]
 "app.rules.rtc" = ["*.json"]
+"app.rules.pf" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

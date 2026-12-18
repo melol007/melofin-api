@@ -1,0 +1,51 @@
+{
+  "rules_version": "2026.12.18-1",
+  "consulted_on": "2026-12-18",
+  "review_by": "2027-06-30",
+  "income_tax_brackets": [
+    {"max_days": 180, "rate_percent": "22.5"},
+    {"max_days": 360, "rate_percent": "20"},
+    {"max_days": 720, "rate_percent": "17.5"},
+    {"max_days": null, "rate_percent": "15"}
+  ],
+  "iof_percent_of_yield_by_day": [
+    96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50,
+    46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3, 0
+  ],
+  "savings": {
+    "selic_threshold_percent": "8.5",
+    "fixed_monthly_percent": "0.5",
+    "selic_share": "0.70"
+  },
+  "selic_treasury_custody": {
+    "annual_percent": "0.20",
+    "exempt_up_to": "10000.00"
+  },
+  "sources": [
+    {
+      "id": "lei-11033",
+      "title": "Lei 11.033/2004, art. 1º: alíquotas do IR por prazo",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm"
+    },
+    {
+      "id": "in-rfb-1585",
+      "title": "IN RFB 1.585/2015: IR sobre o rendimento líquido de IOF (art. 46) e isenção da poupança",
+      "url": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/67494"
+    },
+    {
+      "id": "decreto-6306",
+      "title": "Decreto 6.306/2007, art. 32 e Anexo: IOF em resgate antes de 30 dias",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306.htm"
+    },
+    {
+      "id": "lei-8177",
+      "title": "Lei 8.177/1991, art. 12 (redação da Lei 12.703/2012): remuneração da poupança",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8177.htm"
+    },
+    {
+      "id": "b3-tesouro",
+      "title": "B3: tarifas do Tesouro Direto (custódia)",
+      "url": "https://www.b3.com.br/pt_br/produtos-e-servicos/tarifas/tarifas-de-tesouro-direto/"
+    }
+  ]
+}

@@ -21,6 +21,7 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 | `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
+| `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
 
 Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace. Em
 `/docs`, cada rota de envio lista os erros 400, 413, 415, 422, 429 e 500 e traz um exemplo de
@@ -61,6 +62,23 @@ mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e af
   Price, `(1 + i)^n` de até 1000.
 - Não inclui seguros, tarifas, IOF nem correção do saldo (TR, IPCA). Não é o CET nem aprovação
   de crédito.
+
+## Planejador de metas
+
+```json
+{"initial_amount": "1000.00", "months": 24, "target_amount": "20000.00",
+ "rates": {"selic_annual_percent": "10", "tr_monthly_percent": "0",
+           "cdi_annual_percent": "9.9", "cdb_percent_of_cdi": "100"}}
+```
+
+- Informe ao menos dois entre `monthly_contribution`, `months` e `target_amount`; o que faltar é
+  calculado. A meta é comparada com o saldo **líquido**. Limite de 600 meses.
+- As taxas vêm de quem chama (as do exemplo são fictícias). Cada cenário só aparece com as suas.
+- Poupança: `(1 + adicional) x (1 + TR) - 1`; CDB: fator diário do CDI x percentual, meses de 21
+  dias úteis; Tesouro Selic: `(1 + Selic)^(1/12) - 1`.
+- IR regressivo por aporte, IOF antes de 30 dias, poupança isenta e custódia B3 do Tesouro Selic
+  (0,20% a.a. sobre o que passar de 10.000,00). As regras, com fontes e data de consulta, ficam em
+  [`app/rules/pf/investments.json`](app/rules/pf/investments.json); revisar até 30/06/2027.
 
 ## Privacidade e retenção zero
 

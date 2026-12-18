@@ -86,7 +86,7 @@ MARKET_CONTRACT: dict[str, Any] = {
 }
 
 
-def json_contract(name: str) -> dict[str, Any]:
+def json_contract(name: str, field: str = "term_months") -> dict[str, Any]:
     """Como `upload_contract`, para as rotas que recebem JSON."""
     errors = {status: response for status, response in _errors().items()
               if status in (413, 422, 429, 500)}
@@ -96,7 +96,7 @@ def json_contract(name: str) -> dict[str, Any]:
     errors[422]["description"] = "Parâmetro inválido ou combinação não simulável"
     errors[422]["content"] = {"application/json": {"example": {"error": {
         "code": "validation_error", "message": "Parâmetros inválidos.",
-        "details": [{"field": "body.term_months", "code": "less_than_equal"}]}}}}
+        "details": [{"field": f"body.{field}", "code": "less_than_equal"}]}}}}
     request = json.dumps(JSON_REQUESTS[name], ensure_ascii=False, indent=2)
     return {
         "description": f"Exemplo de request, com dados fictícios:\n\n```json\n{request}\n```",

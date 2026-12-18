@@ -3,9 +3,10 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.pf.financing import MAX_TERM_MONTHS, Strategy, System
+from app.modules.pf.goals import MAX_MONTHS
 
 FINANCING_LIMITATIONS = [
     "Simulação: não é proposta, oferta nem aprovação de crédito.",
@@ -96,3 +97,79 @@ class FinancingResponse(BaseModel):
     results: list[SystemResult]
     assumptions: list[str]
     limitations: list[str] = FINANCING_LIMITATIONS
+
+
+GOALS_LIMITATIONS = [
+    "Cenários ilustrativos: não são promessa de rendimento nem recomendação de investimento.",
+    "As taxas informadas são mantidas constantes; na prática, elas mudam.",
+    "Regras tributárias vigentes na data da consulta; mudanças futuras não são previstas.",
+    "Não considera inflação, risco de crédito, cobertura do FGC, preço de mercado nem come-cotas.",
+]
+
+Rate = Annotated[Decimal, Field(ge=0, le=100, decimal_places=8)]
+
+
+class GoalRates(_Input):
+    """Taxas em %, informadas por quem chama. Cada cenário só é calculado com as suas."""
+
+    selic_annual_percent: Rate | None = Field(
+        default=None, description="Meta Selic ao ano; usada na poupança e no Tesouro Selic"
+    )
+    tr_monthly_percent: Rate | None = Field(
+        default=None, le=5, description="TR ao mês; obrigatória na poupança (pode ser 0)"
+    )
+    cdi_annual_percent: Rate | None = None
+    cdb_percent_of_cdi: Rate | None = Field(default=None, le=300, description="Ex.: 100")
+
+
+class GoalRequest(_Input):
+    initial_amount: Money = Field(default=Decimal(0), ge=0)
+    monthly_contribution: Money | None = Field(default=None, ge=0)
+    months: int | None = Field(default=None, ge=1, le=MAX_MONTHS)
+    target_amount: Money | None = Field(default=None, gt=0, description="Meta líquida")
+    rates: GoalRates
+
+    @model_validator(mode="after")
+    def two_of_three(self) -> "GoalRequest":
+        given = (self.monthly_contribution, self.months, self.target_amount)
+        if sum(value is not None for value in given) < 2:
+            raise ValueError("informe ao menos dois: aporte, prazo e meta")
+        return self
+
+
+class EvolutionPoint(BaseModel):
+    month: int
+    contributed: Decimal
+    gross_balance: Decimal
+
+
+class Scenario(BaseModel):
+    product: Literal["poupanca", "cdb", "tesouro_selic"]
+    monthly_rate_percent: Decimal = Field(description="Taxa mensal usada, arredondada")
+    target_reached: bool | None = Field(description="Nulo quando não há meta")
+    months: int | None = Field(description="Nulo se a meta não for alcançada no limite")
+    monthly_contribution: Decimal
+    total_contributed: Decimal | None
+    gross_balance: Decimal | None
+    iof: Decimal | None
+    income_tax: Decimal | None
+    custody_fee: Decimal | None
+    net_balance: Decimal | None
+    net_gain: Decimal | None
+    evolution: list[EvolutionPoint] = Field(description="Saldo bruto, antes de tributos e custódia")
+
+
+class RuleSource(BaseModel):
+    id: str
+    title: str
+    url: str
+
+
+class GoalResponse(BaseModel):
+    rules_version: str
+    rules_consulted_on: str
+    solved_for: Literal["balance", "monthly_contribution", "months"]
+    scenarios: list[Scenario]
+    sources: list[RuleSource]
+    assumptions: list[str]
+    limitations: list[str] = GOALS_LIMITATIONS
