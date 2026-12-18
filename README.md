@@ -1,7 +1,8 @@
 # melofin-api
 
-API de triagem fiscal, conciliação e auditoria, com FastAPI e Python 3.12. É um projeto de
-portfólio voltado a controladoria, auditoria, FP&A e TaxTech.
+API de triagem fiscal, conciliação e auditoria, ferramentas de pessoa física e dados de mercado,
+com FastAPI e Python 3.12. É um projeto de portfólio voltado a controladoria, auditoria, FP&A e
+TaxTech.
 
 **É uma ferramenta de triagem e de preparação de workpapers, não um sistema de registro
 contábil.** Nenhuma rota efetua pagamento, altera ERP, transmite obrigação, consulta a SEFAZ
@@ -19,14 +20,14 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/reconciliation/ofx-csv` | `ofx_file`, `csv_file` | sugestões de conciliação, ambiguidades e não conciliados |
 | `POST /api/v1/audit/journal-anomalies` | `file`: CSV; `seed` e limiares | exceções e amostra reproduzível |
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
-| `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
+| `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
+| `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
+| `POST /api/v1/pf/fatura` | `files`: CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
 | `POST /api/v1/pf/{financiamento,metas,fatura}/pdf` | igual à análise | relatório em PDF |
+| `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 | `GET /api/v1/market/currencies` | — | dólar, euro, libra, bitcoin e ethereum em reais |
 | `GET /api/v1/market/indicators` | — | meta Selic, CDI, IPCA e TR (Banco Central) |
 | `GET /api/v1/market/stocks` | — | principais ações da B3, com atraso |
-| `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
-| `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
-| `POST /api/v1/pf/fatura` | CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
 
 Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace. Em
 `/docs`, cada rota de envio lista os erros 400, 413, 415, 422, 429 e 500 e traz um exemplo de
@@ -118,6 +119,8 @@ lista até 500 lançamentos, e os totais usam todos. Não há relatórios em PDF
 - Respostas de upload usam `Cache-Control: no-store`.
 - Conciliação, auditoria e AP não devolvem nomes, memos ou contas: identificam registros pela
   linha ou posição. A análise de NF-e devolve número, série e chave mascarada.
+- O Raio-X da fatura é a exceção: devolve (e imprime no PDF) as descrições dos lançamentos a quem
+  enviou o arquivo, porque são o objeto da análise.
 - XML com DTD ou entidade externa é recusado. ZIPs são lidos sem extração para o disco, com
   limites de quantidade, tamanho e compressão.
 
@@ -131,6 +134,8 @@ hospedagem tem suas próprias políticas, fora do controle desta aplicação.
 | Arquivo / requisição | 5 MiB / 10 MiB |
 | ZIP | 100 membros, 2 MiB cada, 20 MiB descompactado, razão 100 |
 | CSV e OFX | 20.000 linhas ou lançamentos |
+| Raio-X da fatura | 5 arquivos e 5.000 lançamentos; PDF com 30 páginas e 15 s de leitura |
+| Financiamento / metas | 420 meses / 600 meses |
 | Envios (`POST`) | 30 por minuto por cliente, 120 no total |
 
 O limite por cliente usa `X-Forwarded-For`, que pode ser falsificado; só o teto global é
@@ -165,9 +170,10 @@ app/
   core/        configuração, erros, upload, ZIP, limite de requisições
   api/         rotas HTTP
   schemas/     contratos de entrada e saída
-  modules/     lógica de negócio: fiscal, rtc, reconciliation, audit, ap, market
-  rules/rtc/   catálogo de regras versionado (JSON)
+  modules/     lógica de negócio: fiscal, rtc, reconciliation, audit, ap, pf, market, reports
+  rules/       regras versionadas em JSON: rtc (IBS/CBS) e pf (tributos e categorias)
 tests/         testes com dados sintéticos
+docs/          relatório das etapas
 ```
 
 Valores financeiros dos arquivos usam `Decimal`. Não há IA generativa em tempo de execução.
@@ -231,8 +237,12 @@ Checklist:
 
 - [ ] `pytest` passando no commit publicado
 - [ ] `/healthz` responde com `"environment": "production"`
-- [ ] `/api/v1/market/quotes` responde com `"mode": "demonstration"`
+- [ ] `/api/v1/market/quotes` responde com `"mode": "demonstration"`, assim como `stocks` e
+  `currencies`; `indicators` responde com `"mode": "live_feed"`
+- [ ] Um PDF fictício com texto é lido em `/api/v1/pf/fatura` (o limite de memória só vale no Linux)
+- [ ] Um relatório em `/api/v1/pf/financiamento/pdf` abre
 - [ ] Um upload fictício funciona e a resposta tem `Cache-Control: no-store`
 - [ ] CORS aceita `https://melofin.tech` e recusa outras origens
 - [ ] Conferir qual IP chega em `X-Forwarded-For`
-- [ ] Revisar a vigência do catálogo RTC
+- [ ] Revisar a vigência do catálogo RTC e das regras de
+  [`app/rules/pf`](app/rules/pf/investments.json) (até 30/06/2027)
