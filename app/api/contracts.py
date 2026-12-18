@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.api.examples import JSON_REQUESTS, REQUESTS, RESPONSES
 from app.core.errors import ErrorResponse
 
@@ -104,4 +106,14 @@ def json_contract(name: str, field: str = "term_months") -> dict[str, Any]:
             200: {"content": {"application/json": {"example": RESPONSES[name]}}},
             **errors,
         },
+    }
+
+
+def get_contract(example: BaseModel) -> dict[str, Any]:
+    """Rotas de consulta: exemplo no modo demonstração e falha interna."""
+    return {
+        "responses": {
+            200: {"content": {"application/json": {"example": example.model_dump(mode="json")}}},
+            500: MARKET_CONTRACT["responses"][500],
+        }
     }

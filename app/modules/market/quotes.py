@@ -87,7 +87,7 @@ def _time(value: object) -> datetime | None:
         return None
 
 
-def parse_brapi(data: bytes) -> dict[str, Price]:
+def parse_brapi(data: bytes, allowed: tuple[str, ...] = TICKERS) -> dict[str, Price]:
     """Itens incompletos ou em outra moeda são ignorados; sem nenhum, a resposta é inválida."""
     try:
         results = json.loads(data, parse_float=Decimal, parse_int=Decimal)["results"]
@@ -95,7 +95,7 @@ def parse_brapi(data: bytes) -> dict[str, Price]:
         prices = {}
         for symbol, fields in entries:
             price = _decimal(fields.get("regularMarketPrice"))
-            if symbol in TICKERS and fields.get("currency") == "BRL" and price and price > 0:
+            if symbol in allowed and fields.get("currency") == "BRL" and price and price > 0:
                 prices[symbol] = Price(
                     price,
                     _decimal(fields.get("regularMarketChangePercent")),

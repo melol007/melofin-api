@@ -18,3 +18,9 @@ services:
       # Os termos da brapi restringem redistribuir os dados. Ligue só com autorização.
       - key: MELOFIN_MARKET_FEED_ENABLED
         value: "false"
+      # Termos de redistribuição da AwesomeAPI não confirmados. Ligue só após conferir.
+      - key: MELOFIN_FX_FEED_ENABLED
+        value: "false"
+      # Dados do Banco Central, catalogados sob a licença ODbL.
+      - key: MELOFIN_INDICATORS_FEED_ENABLED
+        value: "true"

@@ -20,6 +20,9 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/audit/journal-anomalies` | `file`: CSV; `seed` e limiares | exceções e amostra reproduzível |
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
+| `GET /api/v1/market/currencies` | — | dólar, euro, libra, bitcoin e ethereum em reais |
+| `GET /api/v1/market/indicators` | — | meta Selic, CDI, IPCA e TR (Banco Central) |
+| `GET /api/v1/market/stocks` | — | principais ações da B3, com atraso |
 | `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
 | `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
 | `POST /api/v1/pf/fatura` | CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
@@ -179,6 +182,10 @@ py -3.12 -m venv .venv
 | `MELOFIN_ENVIRONMENT` | `development` | `development`, `test` ou `production` |
 | `MELOFIN_CORS_ALLOWED_ORIGINS` | `https://melofin.tech,https://www.melofin.tech` | lista separada por vírgulas; `*` é recusado |
 | `MELOFIN_MARKET_FEED_ENABLED` | `true` (`false` no `render.yaml`) | `false` devolve cotações fictícias |
+| `MELOFIN_FX_FEED_ENABLED` | `true` (`false` no `render.yaml`) | moedas e cripto |
+| `MELOFIN_INDICATORS_FEED_ENABLED` | `true` | indicadores do Banco Central |
+| `MELOFIN_BRAPI_TOKEN` | — | sem ele, só quatro ações de teste |
+| `MELOFIN_AWESOMEAPI_TOKEN` | — | opcional; aumenta o limite da fonte |
 | `MELOFIN_MAX_UPLOAD_BYTES` | `5242880` | limite por arquivo |
 | `MELOFIN_MAX_REQUEST_BYTES` | `10485760` | limite por requisição |
 
@@ -188,6 +195,20 @@ Com o feed ligado, a API consulta a [brapi](https://brapi.dev) para PETR4, MGLU3
 ITUB4, com cache de 4 horas. Os
 [termos da brapi](https://brapi.dev/legal/terms-of-use) restringem a redistribuição dos dados:
 obtenha autorização antes de ligar o feed em um serviço público.
+
+### Moedas, indicadores e ações
+
+| Rota | Fonte | Cache | Situação para uso público |
+|---|---|---|---|
+| `/market/currencies` | AwesomeAPI | 5 min | termos de redistribuição não confirmados |
+| `/market/indicators` | BCB SGS 432, 4389, 433, 13522, 226 | 6 h | catalogado como ODbL, com atribuição |
+| `/market/stocks` | brapi | 12 h | redistribuição exige acordo escrito |
+
+Nada é tempo real. Cada item traz a referência da fonte (`provider_time`, `reference_date` ou
+`market_time`), a hora da consulta (`fetched_at`) e a idade. Valor antigo sai como `stale` e, após
+o limite, como `unavailable`. Falha do provedor responde 200 com `failure`. Sem feed, os valores
+são fictícios e marcados `demo`. No plano gratuito da brapi (1.000 requisições por mês), as dez
+ações a cada 12 horas usam cerca de 600, sem contar reinícios do serviço.
 
 ## Deploy no Render (Free)
 

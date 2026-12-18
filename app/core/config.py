@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 APP_VERSION = "0.1.0"
@@ -27,6 +27,12 @@ class Settings(BaseSettings):
 
     # False: /market/quotes devolve só dados fictícios e não chama a fonte externa.
     market_feed_enabled: bool = True
+    # O mesmo para moedas/cripto (AwesomeAPI) e indicadores (Banco Central).
+    fx_feed_enabled: bool = True
+    indicators_feed_enabled: bool = True
+    # Chaves opcionais, só no servidor. Nunca aparecem em respostas ou logs.
+    brapi_token: SecretStr | None = None
+    awesomeapi_token: SecretStr | None = None
 
     @model_validator(mode="after")
     def check_upload_limits(self) -> Self:
