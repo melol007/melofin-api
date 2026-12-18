@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+from fastapi import Response
 from pydantic import BaseModel
 
 from app.api.examples import JSON_REQUESTS, REQUESTS, RESPONSES
@@ -116,4 +117,16 @@ def get_contract(example: BaseModel) -> dict[str, Any]:
             200: {"content": {"application/json": {"example": example.model_dump(mode="json")}}},
             500: MARKET_CONTRACT["responses"][500],
         }
+    }
+
+
+def pdf_contract() -> dict[str, Any]:
+    """Rotas de relatório: devolvem PDF; os erros seguem o envelope JSON."""
+    return {
+        "response_class": Response,
+        "responses": {
+            200: {"description": "Relatório em PDF",
+                  "content": {"application/pdf": {}}},
+            **_errors(),
+        },
     }

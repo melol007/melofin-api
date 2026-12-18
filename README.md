@@ -20,6 +20,7 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/audit/journal-anomalies` | `file`: CSV; `seed` e limiares | exceções e amostra reproduzível |
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
+| `POST /api/v1/pf/{financiamento,metas,fatura}/pdf` | igual à análise | relatório em PDF |
 | `GET /api/v1/market/currencies` | — | dólar, euro, libra, bitcoin e ethereum em reais |
 | `GET /api/v1/market/indicators` | — | meta Selic, CDI, IPCA e TR (Banco Central) |
 | `GET /api/v1/market/stocks` | — | principais ações da B3, com atraso |
@@ -99,7 +100,14 @@ conciliação.
   de 3 vezes a mediana e de 100,00, a partir de 8 compras.
 - PDF: só com texto (sem OCR e sem senha), até 30 páginas, em processo separado com limite de
   15 segundos, um por vez. Linhas com data que não casam viram `issues`.
-- A exportação do relatório em PDF ainda não existe.
+
+## Relatórios em PDF
+
+`/pf/financiamento/pdf`, `/pf/metas/pdf` e `/pf/fatura/pdf` recebem exatamente a mesma entrada da
+análise e recalculam no servidor: não se envia resultado pronto nem HTML. Cada página traz a data
+de geração (horário de Brasília) e a versão das regras. São gerados em memória com `pydyf`
+(Python puro) e fontes padrão do PDF; caracteres fora do Windows-1252 saem como `?`. A fatura
+lista até 500 lançamentos, e os totais usam todos. Não há relatórios em PDF para PJ.
 
 ## Privacidade e retenção zero
 
