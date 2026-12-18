@@ -302,6 +302,7 @@ RESPONSES = {
     }
   ],
   "issues": [],
+  "income_analysis": null,
   "limitations": [
     "Categorias são sugeridas por termos na descrição e podem estar erradas.",
     "PDF é lido por texto, sem OCR; o leiaute pode fazer linhas passarem despercebidas. Confira o total com o da fatura.",

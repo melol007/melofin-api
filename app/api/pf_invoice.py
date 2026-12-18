@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.contracts import upload_contract
 from app.core.errors import AppError, ErrorDetail
 from app.core.uploads import UploadedFile, read_uploads
-from app.modules.pf import xray
+from app.modules.pf import income, xray
 from app.modules.pf.statement import (
     Parsed,
     PurchaseSign,
@@ -85,6 +85,7 @@ def _analyze(
     statement_date: date | None,
     monthly_budget: Decimal | None,
     declared_total: Decimal | None,
+    monthly_income: Decimal | None,
 ) -> InvoiceResponse:
     files, contents, issues, seen = [], [], [], set()
     total_entries = 0
@@ -147,6 +148,13 @@ def _analyze(
             for month, spent, _ in months
         ]
 
+    analysis = None
+    if monthly_income is not None:
+        days = (max(e.date for e in entries) - min(e.date for e in entries)).days + 1
+        analysis = income.analyze(
+            net, [(name, total) for name, total, _ in categories], monthly_income, days
+        )
+
     return InvoiceResponse(
         rules_version=xray.RULES["rules_version"],
         files=files,
@@ -170,6 +178,7 @@ def _analyze(
         budget=budget,
         entries=[InvoiceEntry.model_validate(entry) for entry in entries],
         issues=issues,
+        income_analysis=analysis,
     )
 
 
@@ -189,6 +198,7 @@ async def analyze_invoice(
     statement_date: Annotated[date | None, Form(description="Fechamento, para PDF")] = None,
     monthly_budget: Amount = None,
     declared_total: Amount = None,
+    monthly_income: Amount = None,
     date_column: Column = None,
     amount_column: Column = None,
     description_column: Column = None,
@@ -211,5 +221,6 @@ async def analyze_invoice(
         "encoding": encoding,
     }
     return await run_in_threadpool(
-        _analyze, uploads, options, purchase_sign, statement_date, monthly_budget, declared_total
+        _analyze, uploads, options, purchase_sign, statement_date, monthly_budget, declared_total,
+        monthly_income,
     )

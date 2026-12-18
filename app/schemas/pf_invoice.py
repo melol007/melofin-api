@@ -89,6 +89,34 @@ class InvoiceIssue(BaseModel):
     code: str
 
 
+class IncomeCategory(BaseModel):
+    name: str
+    group: Literal["essenciais", "estilo_de_vida"]
+    monthly_total: Decimal
+    percent: Decimal = Field(description="Da renda mensal")
+    limit_percent: Decimal
+    status: Literal["equilibrada", "atencao"]
+
+
+class IncomeGroup(BaseModel):
+    name: Literal["essenciais", "estilo_de_vida", "poupanca"]
+    percent: Decimal
+    limit_percent: Decimal = Field(description="Teto; em poupanca, é o mínimo")
+    status: Literal["equilibrada", "atencao"]
+
+
+class IncomeAnalysis(BaseModel):
+    monthly_income: Decimal
+    invoice_total: Decimal
+    months_considered: int = Field(description="Acima de 45 dias, vale a média mensal")
+    monthly_total: Decimal
+    committed_percent: Decimal
+    remaining: Decimal = Field(description="Renda menos a fatura mensal")
+    categories: list[IncomeCategory]
+    groups: list[IncomeGroup]
+    note: str
+
+
 class InvoiceResponse(BaseModel):
     rules_version: str
     files: list[InvoiceFile]
@@ -102,4 +130,5 @@ class InvoiceResponse(BaseModel):
     budget: list[BudgetMonth]
     entries: list[InvoiceEntry]
     issues: list[InvoiceIssue]
+    income_analysis: IncomeAnalysis | None = None
     limitations: list[str] = INVOICE_LIMITATIONS

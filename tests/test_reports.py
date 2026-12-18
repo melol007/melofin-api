@@ -1,10 +1,12 @@
 """Relatórios em PDF: conteúdo conferido lendo o texto do próprio arquivo."""
 
 import io
+import zipfile
 from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from pypdf import PdfReader
 
 from app.api.examples import JSON_REQUESTS, REQUESTS
@@ -126,6 +128,39 @@ def test_logo_paths_are_fully_understood():
         xs = [value for c in commands if c[0] != "Z" for value in c[1::2]]
         ys = [value for c in commands if c[0] != "Z" for value in c[2::2]]
         assert 166 <= min(xs) and max(xs) <= 735 and 82 <= min(ys) and max(ys) <= 178
+
+
+def test_invoice_with_income_in_json_pdf_and_excel(client):
+    content = "data;descricao;valor\n13/11/2026;SUPERMERCADO FICTICIO;600,00\n" \
+              "14/11/2026;CINEMA FICTICIO;400,00\n15/11/2026;=HYPERLINK(1);10,00"
+    send = {"files": invoice_files(content), "data": {"monthly_income": "2000.00"}}
+    analysis = client.post("/api/v1/pf/fatura", **send).json()["income_analysis"]
+    assert analysis["committed_percent"] == "50.50"
+    status = {c["name"]: c["status"] for c in analysis["categories"]}
+    assert status["alimentacao"] == "atencao" and status["lazer"] == "atencao"
+    assert {g["name"] for g in analysis["groups"]} == {"essenciais", "estilo_de_vida", "poupanca"}
+    text, _ = check(client.post("/api/v1/pf/fatura/pdf", **send), "melofin-fatura.pdf")
+    assert "Fatura x renda mensal" in text and "50,50%" in text
+
+    response = client.post("/api/v1/pf/fatura/excel", **send)
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == 'attachment; filename="melofin-fatura.xlsx"'
+    book = load_workbook(io.BytesIO(response.content))
+    assert book.sheetnames == ["Resumo & Dinâmica", "Lançamentos Detalhados"]
+    summary, rows = book.worksheets
+    formulas = [c.value for row in summary.iter_rows() for c in row if str(c.value).startswith("=")]
+    assert any("SUMIF(" in f for f in formulas) and any("COUNTIF(" in f for f in formulas)
+    assert rows.freeze_panes == "A2" and "Lancamentos" in rows.tables
+    hostile = [c for c in rows["B"] if c.value == "=HYPERLINK(1)"]
+    assert hostile and hostile[0].data_type == "s"
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert sum(n.startswith("xl/charts/chart") for n in archive.namelist()) == 2
+
+
+def test_invoice_without_income_has_no_analysis(client):
+    body = client.post("/api/v1/pf/fatura", files=invoice_files()).json()
+    assert body["income_analysis"] is None
+    assert client.post("/api/v1/pf/fatura/excel", files=invoice_files()).status_code == 200
 
 
 def test_text_helpers():

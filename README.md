@@ -24,6 +24,7 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
 | `POST /api/v1/pf/fatura` | `files`: CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
 | `POST /api/v1/pf/{financiamento,metas,fatura}/pdf` | igual à análise | relatório em PDF |
+| `POST /api/v1/pf/fatura/excel` | igual à fatura | planilha `.xlsx` com fórmulas e gráficos |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 | `GET /api/v1/market/currencies` | — | dólar, euro, libra, bitcoin e ethereum em reais |
 | `GET /api/v1/market/indicators` | — | meta Selic, CDI, IPCA e TR (Banco Central) |
@@ -108,6 +109,12 @@ conciliação.
   de 3 vezes a mediana e de 100,00, a partir de 8 compras.
 - PDF: só com texto (sem OCR e sem senha), até 30 páginas, em processo separado com limite de
   15 segundos, um por vez. Linhas com data que não casam viram `issues`.
+
+## Fatura x renda
+
+`monthly_income` (opcional) acrescenta `income_analysis`: percentual da renda comprometido, por
+categoria e por grupo (50/30/20). Os tetos são referência de organização, não recomendação.
+Períodos acima de 45 dias usam a média mensal.
 
 ## Relatórios em PDF
 

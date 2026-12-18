@@ -26,17 +26,18 @@ def _rgb(code: str) -> tuple[float, float, float]:
 
 
 _TEAL = _rgb("0f5e59")
-_GRAPHITE = _rgb("18181b")
+_GRAPHITE = _rgb("111827")
 _WHITE = (1, 1, 1)
-_BORDER = _rgb("e4e4e7")
-_SHADOW = _rgb("efeff1")
+_BORDER = _rgb("e2e8f0")
+_ICE = _rgb("f8fafc")
+_SLATE = _rgb("334155")
 _INK = _rgb("111827")  # cor da logo
 _REST = _rgb("a1a1aa")
 # Séries em ordem fixa (paleta categórica padrão, segura para daltonismo).
 PALETTE = tuple(map(_rgb, ("257de0", "f47230", "00b894", "f2a600", "ee7fac", "008a17", "6a4ce2")))
 _GRAY = (0.42, 0.45, 0.50)
-_STRIPE = _rgb("f7f9f9")
-_SOFT = _rgb("e7f0ef")  # teal suave dos cabeçalhos de tabela
+_STRIPE = _rgb("f8fafc")
+_SOFT = _rgb("f1f5f9")  # cabeçalhos de tabela
 _BLACK = (0, 0, 0)
 
 # Larguras da Helvetica (milésimos do corpo) para os caracteres ASCII 32 a 126.
@@ -48,6 +49,39 @@ _WIDTHS = dict(zip(map(chr, range(32, 127)), map(int, (
     "556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 "
     "722 500 500 500 334 260 334 584"
 ).split()), strict=True))  # fmt: skip
+
+
+def _ring(cx: float, cy: float, r: float) -> list[tuple[float, float]]:
+    return [(cx + r * math.cos(i * math.pi / 6), cy + r * math.sin(i * math.pi / 6))
+            for i in range(13)]  # fmt: skip
+
+
+ICONS = {
+    "alimentacao": [[(3, 1), (3, 11)], [(1.5, 1), (1.5, 4), (4.5, 4), (4.5, 1)],
+                    [(9, 11), (9, 1), (7.5, 3), (7.5, 6.5), (9, 6.5)]],
+    "moradia": [[(1, 6), (6, 1), (11, 6)], [(2.5, 5), (2.5, 11), (9.5, 11), (9.5, 5)],
+                [(5, 11), (5, 8), (7, 8), (7, 11)]],
+    "transporte": [[(1, 8.5), (1, 6), (3, 3), (9, 3), (11, 6), (11, 8.5), (1, 8.5)], [(1, 6), (11, 6)],
+                   [(3, 8.5), (3, 10.5)], [(9, 8.5), (9, 10.5)]],
+    "saude": [[(4.5, 1), (7.5, 1), (7.5, 4.5), (11, 4.5), (11, 7.5), (7.5, 7.5), (7.5, 11),
+               (4.5, 11), (4.5, 7.5), (1, 7.5), (1, 4.5), (4.5, 4.5), (4.5, 1)]],
+    "educacao": [[(6, 3), (1, 2), (1, 10), (6, 11), (11, 10), (11, 2), (6, 3), (6, 11)]],
+    "lazer": [_ring(6, 6, 5), [(4.8, 3.8), (8.4, 6), (4.8, 8.2), (4.8, 3.8)]],
+    "assinaturas": [[(1.5, 6), (2.5, 3), (9.5, 3)], [(8, 1.3), (9.8, 3), (8, 4.7)],
+                    [(10.5, 6), (9.5, 9), (2.5, 9)], [(4, 7.3), (2.2, 9), (4, 10.7)]],
+    "compras": [[(2, 4), (10, 4), (10.8, 11), (1.2, 11), (2, 4)],
+                [(4, 5.5), (4, 2.5), (5, 1), (7, 1), (8, 2.5), (8, 5.5)]],
+    "tarifas": [[(2, 10), (10, 2)], _ring(3.2, 3.2, 1.6), _ring(8.8, 8.8, 1.6)],
+    "outros": [_ring(2, 6, 0.8), _ring(6, 6, 0.8), _ring(10, 6, 0.8)],
+    "cartao": [[(1, 2.5), (11, 2.5), (11, 9.5), (1, 9.5), (1, 2.5)], [(1, 5), (11, 5)]],
+    "estorno": [[(4, 2), (1.5, 4.5), (4, 7)], [(1.5, 4.5), (8, 4.5), (10.5, 6.5), (8, 10), (4, 10)]],
+    "calendario": [[(1.5, 2.5), (10.5, 2.5), (10.5, 11), (1.5, 11), (1.5, 2.5)], [(1.5, 5.5), (10.5, 5.5)],
+                   [(4, 1), (4, 3.5)], [(8, 1), (8, 3.5)]],
+    "lista": [[(4, 3), (11, 3)], [(4, 6), (11, 6)], [(4, 9), (11, 9)], _ring(1.5, 3, 0.6),
+              _ring(1.5, 6, 0.6), _ring(1.5, 9, 0.6)],
+    "alerta": [[(6, 1), (11.3, 10.5), (0.7, 10.5), (6, 1)], [(6, 4.5), (6, 7.3)], [(6, 8.8), (6, 9.3)]],
+    "meta": [_ring(6, 6, 5), _ring(6, 6, 2.5), _ring(6, 6, 0.5)],
+}  # fmt: skip
 
 
 def money(value: Decimal) -> str:
@@ -147,7 +181,7 @@ class Report:
         ):
             x = WIDTH - MARGIN - text_width(text, size, bold)
             self._text(x, y, text, size, bold=bold, color=color)
-        self._rect(MARGIN, HEIGHT - 66, WIDTH - 2 * MARGIN, 1.4, _TEAL)
+        self._rect(MARGIN, HEIGHT - 66, WIDTH - 2 * MARGIN, 0.8, _TEAL)
         self.y = HEIGHT - 94
 
     def _logo(self, x: float, y: float, height: float) -> None:
@@ -194,12 +228,16 @@ class Report:
         self._page.stroke()
 
     def _card(self, x: float, y: float, width: float, height: float) -> None:
-        """Cartão com sombra, borda e faixa lateral; `y` é a base."""
-        self._rect(x + 2, y - 2, width, height, _SHADOW)
-        self._rect(x, y, width, height, _WHITE)
+        """Cartão claro com borda fina; `y` é a base."""
+        self._rect(x, y, width, height, _ICE)
         corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height), (x, y)]
         self._line(corners, _BORDER, 0.8)
-        self._rect(x, y, 3, height, _TEAL)
+
+    def _icon(self, name: str, x: float, y: float, size: float = 10, color: tuple = _TEAL) -> None:
+        """Ícone de traço; `x`, `y` é o canto inferior esquerdo."""
+        for path in ICONS.get(name, ICONS["outros"]):
+            self._line([(x + px * size / 12, y + size - py * size / 12) for px, py in path],
+                       color, 0.9)  # fmt: skip
 
     def _text(
         self, x: float, y: float, text: str, size: float, *, bold: bool = False,
@@ -229,15 +267,16 @@ class Report:
         self.y -= 4
 
     def banner(self, label: str, value: str, note: str) -> None:
-        """Número principal em um quadro escuro, para o dado que decide a leitura."""
+        """Número principal, para o dado que decide a leitura."""
         height = 62
         self._room(height + 12)
         base = self.y - height + 10
-        self._rect(MARGIN, base, WIDTH - 2 * MARGIN, height, _TEAL)
-        self._text(MARGIN + 16, base + 45, clean(label), 8.5, bold=True, color=_WHITE)
-        self._text(MARGIN + 16, base + 22, clean(value), 20, bold=True, color=_WHITE)
+        self._card(MARGIN, base, WIDTH - 2 * MARGIN, height)
+        self._rect(MARGIN, base, 2.5, height, _TEAL)
+        self._text(MARGIN + 16, base + 45, clean(label), 8.5, bold=True, color=_GRAY)
+        self._text(MARGIN + 16, base + 22, clean(value), 20, bold=True, color=_GRAPHITE)
         self._text(MARGIN + 16, base + 9, fit(clean(note), 8, WIDTH - 2 * MARGIN - 32), 8,
-                   color=_WHITE)  # fmt: skip
+                   color=_GRAY)  # fmt: skip
         self.y -= height + 12
 
     def columns(
@@ -302,22 +341,24 @@ class Report:
         rows: Sequence[Sequence[str]],
         widths: Sequence[float],
         right: Sequence[int] = (),
+        icons: Sequence[str] = (),
     ) -> None:
         """`widths` em fração da área útil; `right`: colunas alinhadas à direita."""
         area = WIDTH - 2 * MARGIN
         columns = [area * share for share in widths]
 
-        def draw(cells: Sequence[str], bold: bool, color: tuple) -> None:
+        def draw(cells: Sequence[str], bold: bool, color: tuple, indent: float = 0) -> None:
             x = MARGIN
             for index, (cell, width) in enumerate(zip(cells, columns, strict=True)):
-                text = fit(clean(cell), 8, width - 8, bold)
-                offset = width - 4 - text_width(text, 8, bold) if index in right else 4
+                lead = 4 + (indent if index == 0 else 0)
+                text = fit(clean(cell), 8, width - lead - 4, bold)
+                offset = width - 4 - text_width(text, 8, bold) if index in right else lead
                 self._text(x + offset, self.y, text, 8, bold=bold, color=color)
                 x += width
 
         def header() -> None:
             self._rect(MARGIN, self.y - 5, area, 16, _SOFT)
-            draw(headers, True, _TEAL)
+            draw(headers, True, _GRAPHITE)
             self.y -= 17
 
         self._room(48)
@@ -327,7 +368,9 @@ class Report:
                 header()
             if position % 2 == 1:
                 self._rect(MARGIN, self.y - 4, area, 14, _STRIPE)
-            draw(row, False, _BLACK)
+            if icons:
+                self._icon(icons[position], MARGIN + 4, self.y - 1.5, 9)
+            draw(row, False, _BLACK, 13 if icons else 0)
             self.y -= 14
         self._rect(MARGIN, self.y + 9, area, 0.6, _BORDER)
         self.y -= 8
@@ -339,13 +382,18 @@ class Report:
             self._room(14)
             self._text(MARGIN, self.y, fit(clean(label), 8, 112), 8)
             share = float(max(value, Decimal(0)) / highest) if highest > 0 else 0
-            self._rect(MARGIN + 118, self.y - 2, 290 * share, 9, _TEAL)
+            self._rect(MARGIN + 118, self.y - 2, 290 * share, 9, _SLATE)
             amount = money(value)
             self._text(WIDTH - MARGIN - text_width(amount, 8), self.y, amount, 8)
             self.y -= 14
         self.y -= 8
 
-    def cards(self, items: Sequence[tuple[str, str, str]], columns: int = 3) -> None:
+    def cards(
+        self,
+        items: Sequence[tuple[str, str, str]],
+        columns: int = 3,
+        icons: Sequence[str] = (),
+    ) -> None:
         """Indicadores em destaque: (rótulo, valor, observação)."""
         gap, height = 10, 54
         width = (WIDTH - 2 * MARGIN - gap * (columns - 1)) / columns
@@ -355,7 +403,9 @@ class Report:
             for index, (label, value, note) in enumerate(items[start : start + columns]):
                 x = MARGIN + index * (width + gap)
                 self._card(x, base, width, height)
-                self._text(x + 12, base + 39, fit(clean(label), 7.5, width - 20), 7.5, color=_GRAY)
+                if icons:
+                    self._icon(icons[start + index], x + width - 20, base + height - 20, 11)
+                self._text(x + 12, base + 39, fit(clean(label), 7.5, width - 32), 7.5, color=_GRAY)
                 size = 14.0
                 while size > 8 and text_width(value, size, True) > width - 20:
                     size -= 0.5
@@ -364,7 +414,7 @@ class Report:
             self.y -= height + gap
         self.y -= 4
 
-    def callouts(self, items: Sequence[tuple[str, str]]) -> None:
+    def callouts(self, items: Sequence[tuple[str, str]], icons: Sequence[str] = ()) -> None:
         """Quadros de texto, dois por linha: (título, texto)."""
         gap = 10
         width = (WIDTH - 2 * MARGIN - gap) / 2
@@ -376,7 +426,12 @@ class Report:
             for index, (title, lines) in enumerate(row):
                 x = MARGIN + index * (width + gap)
                 self._card(x, base, width, height)
-                self._text(x + 12, base + height - 15, clean(title), 9, bold=True, color=_TEAL)
+                lead = 12
+                if icons:
+                    self._icon(icons[start + index], x + 12, base + height - 17, 10)
+                    lead = 27
+                self._text(x + lead, base + height - 15, clean(title), 9, bold=True,
+                           color=_GRAPHITE)  # fmt: skip
                 for number_, line in enumerate(lines):
                     self._text(x + 12, base + height - 30 - 11 * number_, line, 8)
             self.y -= height + gap
@@ -419,7 +474,12 @@ class Report:
         self._page.close()
         self._page.fill()
 
-    def donut(self, items: Sequence[tuple[str, Decimal]], caption: str) -> None:
+    def donut(
+        self,
+        items: Sequence[tuple[str, Decimal]],
+        caption: str,
+        icons: dict[str, str] | None = None,
+    ) -> None:
         """Rosca com legenda (valor e %). Além de 7 fatias, o resto vira "Demais"."""
         parts = sorted(((n, v) for n, v in items if v > 0), key=lambda item: -item[1])
         colors = list(PALETTE[: len(parts)])
@@ -452,7 +512,11 @@ class Report:
         y = cy + 8 * len(parts) - 8
         for (label, value), color in zip(parts, colors, strict=True):
             self._rect(MARGIN + 176, y - 1, 8, 8, color)
-            self._text(MARGIN + 190, y, fit(clean(label), 8.5, 150), 8.5)
+            lead = 190
+            if icons:
+                self._icon(icons.get(label, "outros"), MARGIN + 189, y - 2, 10, _SLATE)
+                lead = 205
+            self._text(MARGIN + lead, y, fit(clean(label), 8.5, 140), 8.5)
             amount = money(value)
             self._text(MARGIN + 430 - text_width(amount, 8.5), y, amount, 8.5)
             share = number((value * 100 / total).quantize(Decimal("0.1"), ROUND_HALF_UP)) + "%"
@@ -538,7 +602,7 @@ class Report:
             fonts[key] = font.reference
         for number_, page in enumerate(self._pages, start=1):
             self._page = page
-            self._rect(MARGIN, 42, WIDTH - 2 * MARGIN, 0.6, _TEAL)
+            self._rect(MARGIN, 42, WIDTH - 2 * MARGIN, 0.6, _BORDER)
             self._text(MARGIN, 30, "melofin.tech", 8, bold=True, color=_TEAL)
             self._text(MARGIN + 62, 30, self._footer, 7, color=_GRAY)
             label = f"Página {number_} de {len(self._pages)}"

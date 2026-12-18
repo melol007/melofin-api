@@ -11,11 +11,14 @@ from app.schemas.pf_invoice import InvoiceResponse
 _SYSTEMS = {"sac": "SAC", "price": "Price"}
 _ASSETS = {"auto": "Automóvel", "imovel": "Imóvel"}
 _PRODUCTS = {"poupanca": "Poupança", "cdb": "CDB", "tesouro_selic": "Tesouro Selic"}
-_CATEGORIES = {
+CATEGORIES = {
     "alimentacao": "Alimentação", "moradia": "Moradia", "transporte": "Transporte",
     "saude": "Saúde", "educacao": "Educação", "lazer": "Lazer", "assinaturas": "Assinaturas",
     "compras": "Compras", "tarifas": "Tarifas", "outros": "Outros",
 }  # fmt: skip
+_ICON_BY_LABEL = {label: key for key, label in CATEGORIES.items()}
+_GROUPS = {"essenciais": "Essenciais", "estilo_de_vida": "Estilo de vida", "poupanca": "Sobra para poupar"}
+_STATUS = {"equilibrada": "Equilibrada", "atencao": "Atenção"}
 _CONFIDENCE = {"high": "alta", "medium": "média", "low": "baixa"}
 
 
@@ -65,7 +68,7 @@ def _diagnosis(data: InvoiceResponse) -> list[tuple[str, str]]:
     if data.by_category:
         top = data.by_category[0]
         improve.append(
-            f"{_CATEGORIES.get(top.name, top.name)} é o maior grupo de gastos, com "
+            f"{CATEGORIES.get(top.name, top.name)} é o maior grupo de gastos, com "
             f"{number(top.percent)}% do total."
         )
     if data.atypical:
@@ -103,6 +106,42 @@ def _diagnosis(data: InvoiceResponse) -> list[tuple[str, str]]:
     ]
 
 
+def _income(report: Report, data: InvoiceResponse) -> None:
+    analysis = data.income_analysis
+    if analysis is None:
+        return
+    report.heading("Fatura x renda mensal")
+    report.cards(
+        [
+            ("Renda comprometida", f"{number(analysis.committed_percent)}%",
+             f"{money(analysis.monthly_total)} por mês"),
+            ("Renda líquida informada", money(analysis.monthly_income), ""),
+            ("Sobra depois da fatura", money(analysis.remaining), ""),
+        ],
+        icons=["meta", "cartao", "calendario"],
+    )  # fmt: skip
+    report.table(
+        ["Grupo", "% da renda", "Referência", "Situação"],
+        [[_GROUPS[g.name], f"{number(g.percent)}%",
+          ("mínimo " if g.name == "poupanca" else "até ") + f"{number(g.limit_percent)}%",
+          _STATUS[g.status]] for g in analysis.groups],
+        [0.4, 0.2, 0.2, 0.2],
+        right=(1, 2),
+    )  # fmt: skip
+    if analysis.categories:
+        report.table(
+            ["Categoria", "Por mês", "% da renda", "Teto", "Situação"],
+            [[CATEGORIES.get(c.name, c.name), money(c.monthly_total), f"{number(c.percent)}%",
+              f"{number(c.limit_percent)}%", _STATUS[c.status]] for c in analysis.categories],
+            [0.32, 0.2, 0.17, 0.12, 0.19],
+            right=(1, 2, 3),
+            icons=[c.name for c in analysis.categories],
+        )  # fmt: skip
+    months = analysis.months_considered
+    average = f" Média de {months} meses." if months > 1 else ""
+    report.paragraph(analysis.note + average, 8, (0.42, 0.45, 0.50))
+
+
 def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
     report = Report("Raio-X da fatura", data.rules_version, now)
     summary = data.summary
@@ -121,7 +160,8 @@ def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
             ("Parcelas a vencer", money(summary.future_installments), "estimativa"),
             ("Lançamentos", str(len(data.entries)), f"{len(data.files)} arquivo(s)"),
             ("Recorrências", str(len(data.recurring)), "cobranças que se repetem"),
-        ]
+        ],
+        icons=["compras", "estorno", "cartao", "calendario", "lista", "assinaturas"],
     )
     if summary.declared_total is not None:
         report.key_values([
@@ -130,13 +170,18 @@ def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
         ])  # fmt: skip
 
     report.heading("Gastos por categoria")
-    report.donut([(_CATEGORIES.get(s.name, s.name), s.total) for s in data.by_category], "no período")
+    report.donut([(CATEGORIES.get(s.name, s.name), s.total) for s in data.by_category], "no período",
+                 _ICON_BY_LABEL)
+
+    _income(report, data)
 
     report.heading("Evolução por mês")
     report.bars([(_month(s.name), s.total) for s in data.by_month])
 
     report.heading("Diagnóstico")
-    report.callouts(_diagnosis(data))
+    report.callouts(
+        _diagnosis(data), icons=["alerta", "calendario", "assinaturas", "meta", "meta"]
+    )
 
     installments = _installments(data)
     if installments:
@@ -191,7 +236,7 @@ def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
             notes.append("atípico")
         if entry.kind != "purchase":
             notes.append("estorno" if entry.kind == "refund" else "pagamento")
-        category = "-" if entry.kind == "payment" else _CATEGORIES.get(entry.category, "")
+        category = "-" if entry.kind == "payment" else CATEGORIES.get(entry.category, "")
         rows.append([f"{entry.date:%d/%m/%y}", entry.description, category, money(entry.amount),
                      ", ".join(notes)])  # fmt: skip
     report.table(
