@@ -6,10 +6,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import AppError, ErrorDetail, ErrorResponse
+from app.api.contracts import upload_contract
+from app.core.errors import AppError, ErrorDetail
 from app.core.uploads import UploadedFile, read_upload
 from app.modules.audit.journal import (
     MAX_SAMPLE_SIZE,
+    MIN_ROUND_MULTIPLE,
+    RULES_VERSION,
     AuditParameters,
     analyze_journal,
 )
@@ -43,6 +46,7 @@ def _analyze(
     report = analyze_journal(journal.rows, parameters)
     rows = {row.line: row for row in journal.rows}
     return JournalAnalysisResponse(
+        rules_version=RULES_VERSION,
         file_sha256=upload.sha256,
         rows_analyzed=len(journal.rows),
         rows_rejected=len({issue.line for issue in journal.issues}),
@@ -74,7 +78,7 @@ Column = Annotated[str | None, Form(max_length=100, description="Nome do cabeça
 @router.post(
     "/journal-anomalies",
     summary="Exceções e amostra reproduzível a partir de um CSV de lançamentos",
-    responses={code: {"model": ErrorResponse} for code in (413, 415, 422)},
+    **upload_contract("audit"),
 )
 async def journal_anomalies(
     request: Request,
@@ -92,7 +96,7 @@ async def journal_anomalies(
     seed: Annotated[int, Form(ge=0, le=2**32)] = 0,
     sample_size: Annotated[int, Form(ge=0, le=MAX_SAMPLE_SIZE)] = 25,
     outlier_threshold: Annotated[Decimal, Form(gt=0, le=1000)] = Decimal("3.5"),
-    round_multiple: Annotated[Decimal, Form(gt=0, le=10**12)] = Decimal("1000"),
+    round_multiple: Annotated[Decimal, Form(ge=MIN_ROUND_MULTIPLE, le=10**12)] = Decimal("1000"),
     concentration_threshold: Annotated[Decimal, Form(gt=0, le=1)] = Decimal("0.20"),
 ) -> JournalAnalysisResponse:
     upload = await read_upload(

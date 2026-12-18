@@ -1,6 +1,6 @@
 """Conferências aritméticas e de duplicidade, com XML sintético."""
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 import pytest
 
@@ -61,3 +61,14 @@ def test_batch_duplicates_without_exposing_identifiers():
 
     next_number = parse(nfe_xml().replace("<nNF>123</nNF>", "<nNF>124</nNF>").replace(KEY, "3" * 44))
     assert check_batch([original, next_number]) == []
+
+
+@pytest.mark.parametrize("value", ["999999999999999", "999999999999999.9999999999"])
+def test_huge_quantity_and_price_are_compared_exactly(value):
+    xml = nfe_xml().replace("<qCom>1.0000</qCom><vUnCom>10.00</vUnCom>",
+                            f"<qCom>{value}</qCom><vUnCom>{value}</vUnCom>")
+    finding = next(f for f in check_document(parse(xml)) if f.code == "item_amount_mismatch")
+    with localcontext(prec=60):
+        assert finding.expected == (Decimal(value) * Decimal(value)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )

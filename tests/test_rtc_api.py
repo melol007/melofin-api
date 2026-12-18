@@ -50,11 +50,19 @@ def test_reports_items_without_the_group(client, model):
 
 
 def test_informed_date_takes_precedence(client):
-    body = check(client, rtc_xml(), reference_date="2027-02-01").json()
+    body = check(client, rtc_xml(), reference_date="2027-07-01").json()
     assert body["reference_date_source"] == "informed"
     assert (body["status"], body["applied_rules"], body["alerts"]) == (
         "no_applicable_rules", [], []
     )
+
+
+def test_2027_date_uses_the_second_revision(client):
+    body = check(client, rtc_xml(), reference_date="2027-02-01").json()
+    assert body["catalog_version"] == "2026.12.18-1"
+    rule = body["alerts"][0]["rule"]
+    assert (rule["revision"], rule["effective_to"]) == (2, "2027-06-30")
+    assert rule["source"]["consulted_on"] == "2026-12-18"
 
 
 def test_missing_tax_regime_requires_review(client):

@@ -117,3 +117,20 @@ def test_encoding_must_be_declared_when_not_utf8():
 )
 def test_structural_errors(data, code):
     assert error(data).code == code
+
+
+@pytest.mark.parametrize("delimiter", [None, ";"], ids=["detected", "informed"])
+def test_cr_only_line_breaks_are_read(delimiter):
+    result = parse_csv(b"data;valor\r14/03/2026;1,00\r15/03/2026;2,00\r", delimiter=delimiter)
+    assert [row.amount for row in result.rows] == [Decimal("1.00"), Decimal("2.00")]
+
+
+@pytest.mark.parametrize("delimiter", [None, ";"], ids=["detected", "informed"])
+def test_oversized_header_is_malformed(delimiter):
+    data = b"data;valor;" + b"x" * 200_000 + b"\n14/03/2026;1,00;y"
+    assert error(data, delimiter=delimiter).code == "malformed_csv"
+
+
+def test_file_without_any_readable_row_is_an_error():
+    failure = error(csv_bytes("data;valor", "14-03-2026;1,00", "15-03-2026;x"))
+    assert (failure.code, failure.fields) == ("no_valid_rows", ("amount", "date"))

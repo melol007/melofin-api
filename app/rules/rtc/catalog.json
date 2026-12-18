@@ -1,5 +1,5 @@
 {
-  "catalog_version": "2026.12.16-1",
+  "catalog_version": "2026.12.18-1",
   "rules": [
     {
       "rule_id": "NFE-IBSCBS-GRUPO",
@@ -23,6 +23,29 @@
       "level": "item",
       "required_field": "imposto/IBSCBS",
       "message": "Grupo IBSCBS não informado no item. Confirmar: a NT marca a rejeição UB12-10 em produção como implementação futura (o histórico da própria nota cita 03/08/2026). Combustíveis sujeitos à tributação monofásica são exceção."
+    },
+    {
+      "rule_id": "NFE-IBSCBS-GRUPO",
+      "revision": 2,
+      "source": {
+        "url": "https://dfe-portal.svrs.rs.gov.br/NFE/DownloadArquivoEstatico/?sistema=NFE&tipoArquivo=3&nomeArquivo=NT_2025.002_v1.61_RTC_NF-e_IBS_CBS_IS.pdf",
+        "act": "NT 2025.002-RTC v1.61 (dez/2026); datas do Ato Conjunto RFB/CGIBS nº 4/2026, alterado pelo nº 7/2026",
+        "provision": "NT: regra de validação UB12-10. Ato Conjunto nº 4: art. 1º, I, II e § 2º",
+        "consulted_on": "2026-12-18"
+      },
+      "effective_from": "2027-01-01",
+      "effective_to": "2027-06-30",
+      "models": ["55", "65"],
+      "taxes": ["IBS", "CBS"],
+      "scope": "Operação interna ou interestadual, finalidade normal, emitente do regime normal (CRT 3), fatos geradores de 01/01 a 30/06/2027. A data final é a de revisão deste catálogo, não um prazo legal",
+      "applies_when": {
+        "crt": ["3"],
+        "finNFe": ["1"],
+        "idDest": ["1", "2"]
+      },
+      "level": "item",
+      "required_field": "imposto/IBSCBS",
+      "message": "Grupo IBSCBS não informado no item. Confirmar: a NT v1.61 marca a rejeição UB12-10 em produção como implementação futura, sem data. Combustíveis sujeitos à tributação monofásica são exceção."
     }
   ]
 }

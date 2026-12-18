@@ -14,11 +14,14 @@ from typing import Literal
 
 from app.modules.reconciliation.csv_parser import CsvRow
 
+# Aumente ao mudar critérios, limiares ou heurísticas: a resposta informa a versão usada.
+RULES_VERSION = "2026.12.18-1"
 # Escore z modificado (Iglewicz e Hoaglin): 0,6745 * (x - mediana) / MAD > 3,5
 _MAD_SCALE = Decimal("0.6745")
 MIN_OUTLIER_ROWS = 10
 MIN_BENFORD_ROWS = 300  # critério interno: amostras menores oscilam demais
 MAX_SAMPLE_SIZE = 500
+MIN_ROUND_MULTIPLE = Decimal("0.01")  # os valores do CSV têm no máximo centavos
 _FOUR_PLACES = Decimal("0.0001")
 
 Code = Literal[
@@ -50,7 +53,7 @@ class AuditParameters:
         if not (
             0 <= self.sample_size <= MAX_SAMPLE_SIZE
             and self.outlier_threshold > 0
-            and self.round_multiple > 0
+            and self.round_multiple >= MIN_ROUND_MULTIPLE
             and 0 < self.concentration_threshold <= 1
         ):
             raise AuditError("invalid_parameters")

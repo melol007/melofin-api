@@ -21,7 +21,12 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 
-Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace.
+Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace. Em
+`/docs`, cada rota de envio lista os erros 400, 413, 415, 422, 429 e 500 e traz um exemplo de
+arquivos e resposta. Falha do provedor de cotações não é erro HTTP: vem no campo `failure`.
+
+Toda análise informa a versão dos critérios usados: `rules_version` (e
+`matching_rules_version` no three-way match) ou, na RTC, `catalog_version`.
 
 Exemplo com um razão fictício em `razao.csv`:
 
@@ -69,9 +74,16 @@ garantido. Os contadores zeram quando o processo reinicia.
 - Não valida XSD nem assinatura e não consulta autorização de documentos.
 - A composição do `vNF` não é conferida. A tolerância aritmética por item é um critério interno.
 - O catálogo RTC tem **uma regra** (presença do grupo `IBSCBS`, NT 2025.002-RTC v1.61), com
-  vigência registrada até **31/12/2026**. Depois disso, deixa de se aplicar até ser revisada.
-  Na própria NT, a data de ativação dessa validação em produção é incerta.
+  duas revisões, ambas só para o regime normal (CRT 3): 03/08/2026 a 31/12/2026 e 01/01/2027 a
+  **30/06/2027**. A segunda data é de revisão do catálogo, não um prazo legal; depois dela, a
+  regra deixa de se aplicar até ser revisada.
+- A NT v1.61 não tem data para ativar essa validação em produção. O Simples Nacional fica fora
+  até haver orientação técnica.
 - Não há alíquotas, enquadramento ou crédito de IBS/CBS/IS.
+- No three-way match, o sinal dos títulos é o do saldo do CSV; o oposto é estorno. Nota de
+  homologação não comprova título, e nota de ajuste, devolução, crédito ou débito não é tratada
+  como compra. Com XML, extrato em moeda diferente de BRL é recusado.
+- CSV sem nenhuma linha legível é recusado (`no_valid_rows`).
 - Conciliação e AP são heurísticas, não calibradas com dados reais. Parciais exigem o número do
   documento no extrato. O OFX não foi testado com arquivos de um banco real.
 - O CSV aceita uma coluna de valor com sinal; débito e crédito separados não são suportados.

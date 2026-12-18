@@ -115,3 +115,35 @@ def test_guards(monkeypatch):
     monkeypatch.setattr(matching, "MAX_CANDIDATE_PAIRS", 3)
     with pytest.raises(MatchingError, match="too_many_candidates"):
         reconcile([bank(1, "1"), bank(2, "1")], [row(3, "1"), row(4, "1")])
+
+
+@pytest.mark.parametrize("memo", ["NF 123/2", "pgto 123 / 02"])
+def test_installment_number_picks_the_right_line(memo):
+    ledger = [row(2, "-10.00", document="NF 123/1"), row(3, "-10.00", document="NF 123/2")]
+    result = reconcile([bank(1, "-10.00", memo=memo)], ledger)
+    assert summary(result) == [("one_to_one", "reference", (1,), (3,), "0.00")]
+
+
+def test_document_without_installment_on_the_statement_keeps_both_open():
+    ledger = [row(2, "-10.00", document="123/1"), row(3, "-10.00", document="123/2")]
+    result = reconcile([bank(1, "-10.00", memo="NF 123")], ledger)
+    assert result.matches == ()
+    assert result.ambiguous[0] == Ambiguity("bank", 1, (2, 3))
+
+
+def test_one_payment_settles_all_installments_of_a_document():
+    ledger = [row(2, "-10.00", document="123/1"), row(3, "-10.00", document="123/2")]
+    result = reconcile([bank(1, "-20.00", memo="NF 123")], ledger)
+    assert summary(result) == [("grouped", "reference", (1,), (2, 3), "0.00")]
+
+
+def test_partial_payment_of_an_installment():
+    ledger = [row(2, "-10.00", document="123/1")]
+    result = reconcile([bank(1, "-4.00", memo="NF 123/1")], ledger)
+    assert summary(result) == [("partial", "reference", (1,), (2,), "-6.00")]
+
+
+def test_year_and_sequence_are_not_read_as_installment():
+    ledger = [row(2, "-10.00", document="2026/45")]
+    result = reconcile([bank(1, "-4.00", memo="ano 2026")], ledger)
+    assert result.matches == ()

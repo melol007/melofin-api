@@ -81,3 +81,19 @@ def test_errors_use_envelope(client, kwargs, status, code):
 def test_route_is_documented(client):
     operation = client.get("/openapi.json").json()["paths"][URL]["post"]
     assert {"200", "413", "415", "422"} <= set(operation["responses"])
+
+
+@pytest.mark.parametrize("multiple", ["1E-30", "0.001", "0.0099"])
+def test_round_multiple_below_one_cent_is_refused(client, multiple):
+    response = post(client, round_multiple=multiple)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "validation_error")
+
+
+def test_round_multiple_of_one_cent_is_accepted(client):
+    assert post(client, round_multiple="0.01").status_code == 200
+
+
+def test_oversized_header_is_a_file_error(client):
+    content = b"data;valor;" + b"x" * 200_000 + b"\n14/03/2026;1,00;y\n"
+    response = post(client, content)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "malformed_csv")

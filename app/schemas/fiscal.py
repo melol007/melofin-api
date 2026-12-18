@@ -61,6 +61,7 @@ class Summary(BaseModel):
 
 
 class NFeAnalysisResponse(BaseModel):
+    rules_version: str = Field(description="Versão dos critérios usados nesta análise")
     summary: Summary
     documents: list[DocumentResult]
     batch_findings: list[FindingOut]

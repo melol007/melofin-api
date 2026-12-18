@@ -56,6 +56,7 @@ class ParametersOut(_FromDomain):
 
 
 class JournalAnalysisResponse(BaseModel):
+    rules_version: str = Field(description="Versão dos critérios usados nesta análise")
     file_sha256: str
     rows_analyzed: int
     rows_rejected: int

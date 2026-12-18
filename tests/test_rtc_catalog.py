@@ -32,7 +32,22 @@ def test_present_group_raises_no_alert():
     assert result.status == "no_alerts_from_applied_rules"
 
 
-@pytest.mark.parametrize("day", [date(2026, 8, 2), date(2027, 1, 1)])
+@pytest.mark.parametrize(
+    ("day", "revision"),
+    [
+        (date(2026, 8, 3), 1),
+        (date(2026, 12, 31), 1),
+        (date(2027, 1, 1), 2),
+        (date(2027, 6, 30), 2),
+    ],
+)
+def test_each_date_uses_one_revision(day, revision):
+    result = run(NORMAL, on=day)
+    assert [rule.revision for rule in result.applied_rules] == [revision]
+    assert "implementação futura" in result.alerts[0].rule.message
+
+
+@pytest.mark.parametrize("day", [date(2026, 8, 2), date(2027, 7, 1)])
 def test_dates_outside_the_analysed_period(day):
     assert run(NORMAL, on=day).status == "no_applicable_rules"
 
@@ -43,7 +58,8 @@ def test_dates_outside_the_analysed_period(day):
     ids=["simples", "mei", "return", "foreign"],
 )
 def test_out_of_scope_documents(change):
-    assert run(NORMAL | change).status == "no_applicable_rules"
+    for day in (date(2026, 9, 1), date(2027, 3, 1)):
+        assert run(NORMAL | change, on=day).status == "no_applicable_rules"
 
 
 def test_unknown_tax_regime_is_not_assumed():

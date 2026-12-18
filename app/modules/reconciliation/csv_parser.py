@@ -104,8 +104,11 @@ def _records(text: str, delimiter: str) -> list[tuple[int, list[str]]]:
 
 
 def _detect_delimiter(text: str) -> str:
-    header = text.lstrip().split("\n", 1)[0]
-    found = [d for d in DELIMITERS if len(next(csv.reader([header], delimiter=d), [])) > 1]
+    header = re.split(r"[\r\n]", text.lstrip(), maxsplit=1)[0]  # aceita LF, CRLF e CR
+    try:
+        found = [d for d in DELIMITERS if len(next(csv.reader([header], delimiter=d), [])) > 1]
+    except csv.Error:  # por exemplo, um campo acima do limite do módulo csv
+        raise CsvError("malformed_csv") from None
     if len(found) != 1:
         raise CsvError("delimiter_required")
     return found[0]
@@ -273,4 +276,9 @@ def parse_csv(
         texts["invalid_due_date"] = bool(raw_due) and due is None
         rows.append(CsvRow(line, parsed_date, amount, **texts))
 
+    if not rows:
+        # Uma análise vazia pareceria "nada a apontar".
+        columns_at_fault = {i.code.removeprefix("invalid_") for i in issues
+                            if i.code.startswith("invalid_")}  # fmt: skip
+        raise CsvError("no_valid_rows", sorted(columns_at_fault))
     return CsvResult(tuple(rows), tuple(issues), delimiter, decimal_format, date_format)

@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, File, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import AppError, ErrorResponse
+from app.api.contracts import upload_contract
+from app.core.errors import AppError
 from app.core.uploads import UploadedFile, read_upload
 from app.core.zip_safety import read_zip
-from app.modules.fiscal.nfe_checks import check_batch, check_document
+from app.modules.fiscal.nfe_checks import RULES_VERSION, check_batch, check_document
 from app.modules.fiscal.nfe_parser import NFeDocument, NFeParseError, parse_nfe
 from app.schemas.fiscal import DocumentResult, FindingOut, Issue, NFeAnalysisResponse, Summary
 
@@ -70,6 +71,7 @@ def _analyze(upload: UploadedFile) -> NFeAnalysisResponse:
         finding.documents = [positions[i] for i in finding.documents]
 
     return NFeAnalysisResponse(
+        rules_version=RULES_VERSION,
         summary=Summary(
             received=len(files),
             parsed=len(documents),
@@ -85,7 +87,7 @@ def _analyze(upload: UploadedFile) -> NFeAnalysisResponse:
 @router.post(
     "/nfe/analyze",
     summary="Triagem de NF-e/NFC-e (um XML ou um ZIP de XMLs)",
-    responses={code: {"model": ErrorResponse} for code in (413, 415, 422)},
+    **upload_contract("nfe"),
 )
 async def analyze_nfe(
     request: Request,

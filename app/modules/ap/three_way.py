@@ -17,6 +17,9 @@ from app.modules.reconciliation.csv_parser import CsvRow
 from app.modules.reconciliation.matching import DEFAULT_WINDOW_DAYS, reconcile
 from app.modules.reconciliation.ofx_parser import OfxTransaction
 
+# Aumente ao mudar critérios, limiares ou heurísticas: a resposta informa a versão usada.
+RULES_VERSION = "2026.12.18-1"
+
 Check = Literal["ok", "divergent", "unverified", "not_found", "not_checked"]
 Settlement = Literal[
     "paid",
@@ -27,6 +30,11 @@ Settlement = Literal[
     "not_found",
     "not_checked",
 ]
+
+# finNFe: 3 ajuste, 4 devolução, 5 nota de crédito, 6 nota de débito.
+_NOT_PURCHASE = {"3", "4", "5", "6"}
+_HOMOLOGATION = "2"  # tpAmb
+Notice = Literal["homologation_environment", "not_a_purchase"]
 
 # Sufixos societários ignorados na comparação de nomes.
 _NAME_NOISE = {"ltda", "sa", "s", "a", "me", "epp", "eireli"}
@@ -50,6 +58,7 @@ class InvoiceResult:
     settlement: Settlement
     amount_difference: Decimal | None  # soma dos títulos menos vNF
     payments: tuple[int, ...]  # OfxTransaction.position
+    notices: tuple[Notice, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,7 @@ class ThreeWayResult:
     ambiguous_payables: tuple[int, ...]  # mais de uma nota possível
     duplicate_payables: tuple[tuple[int, ...], ...]
     unmatched_payments: tuple[int, ...]  # saídas do extrato sem título nem nota
+    credit_lines: tuple[int, ...] = ()  # estornos e abatimentos do CSV
 
 
 def _digits(value: str | None) -> str:
@@ -104,7 +114,9 @@ def _duplicate_invoices(invoices: Sequence[NFeDocument]) -> dict[int, int]:
         if doc.access_key:
             keys.append(("key", doc.access_key))
         if doc.issuer_id and doc.number:
-            keys.append(("number", doc.issuer_id, doc.model, doc.series, doc.number))
+            keys.append(
+                ("number", doc.issuer_id, doc.model, doc.series, doc.number, doc.environment)
+            )
         first = next((seen[k] for k in keys if k in seen), None)
         if first is not None:
             duplicates[index] = first
@@ -143,12 +155,44 @@ def _duplicate_payables(rows: Sequence[CsvRow]) -> tuple[tuple[int, ...], ...]:
     for row in rows:
         if number := _number(row.document):
             supplier = _digits(row.tax_id) or _name(row.counterparty)
-            groups[(number, supplier, abs(row.amount), row.due_date)].append(row.line)
+            groups[(number, supplier, row.amount, row.due_date)].append(row.line)
     return tuple(sorted(tuple(sorted(g)) for g in groups.values() if len(g) > 1))
 
 
-def _as_outflow(row: CsvRow) -> CsvRow:
-    return replace(row, date=row.due_date or row.date, amount=-abs(row.amount))
+def _payable_sign(rows: Sequence[CsvRow]) -> int:
+    """Sinal dos títulos no CSV: o do saldo. O sinal oposto é estorno ou abatimento."""
+    return -1 if sum((r.amount for r in rows), Decimal(0)) < 0 else 1
+
+
+def _netting_key(row: CsvRow) -> tuple | None:
+    numbers = tuple(n.lstrip("0") for n in re.findall(r"[0-9]+", row.document or ""))
+    return (numbers, _digits(row.tax_id) or _name(row.counterparty)) if numbers else None
+
+
+def _to_settle(rows: Sequence[CsvRow], sign: int) -> list[CsvRow]:
+    """Títulos como saídas, já abatidos os estornos que têm um único título correspondente."""
+    titles: dict[tuple, list[CsvRow]] = defaultdict(list)
+    credits: dict[tuple, Decimal] = defaultdict(Decimal)
+    for row in rows:
+        key = _netting_key(row)
+        if row.amount * sign < 0:
+            if key:
+                credits[key] += abs(row.amount)
+        elif key:
+            titles[key].append(row)
+
+    net = {row.line: abs(row.amount) for row in rows if row.amount * sign >= 0}
+    for key, credit in credits.items():
+        matching = titles.get(key, [])
+        # Com várias parcelas, ou crédito maior que o título, não se escolhe onde abater.
+        if len(matching) == 1 and credit <= net[matching[0].line]:
+            net[matching[0].line] -= credit
+    return [
+        replace(row, date=row.due_date or row.date, amount=-net[row.line])
+        for row in rows
+        # Título totalmente estornado não tem o que liquidar.
+        if row.line in net and not (net[row.line] == 0 and row.amount != 0)
+    ]
 
 
 def _from_invoices(invoices: dict[int, NFeDocument]) -> tuple[list[CsvRow], dict[int, int]]:
@@ -206,7 +250,7 @@ def _combine(parts: list[Settlement]) -> Settlement:
 
 
 def _compare(
-    doc: NFeDocument, rows: list[CsvRow]
+    doc: NFeDocument, rows: list[CsvRow], sign: int
 ) -> tuple[Check, Check, Check, Decimal | None]:
     """Fornecedor, valor, vencimento e diferença de uma nota com títulos."""
     suppliers = {_supplier(doc, row) for row in rows}
@@ -215,11 +259,11 @@ def _compare(
     amount: Check = "unverified"
     difference = None
     if doc.totals.invoice is not None:
-        difference = sum((abs(r.amount) for r in rows), Decimal(0)) - doc.totals.invoice
+        difference = sum((r.amount * sign for r in rows), Decimal(0)) - doc.totals.invoice
         amount = "ok" if difference == 0 else "divergent"
 
     expected = sorted(i.due_date for i in doc.installments if i.due_date)
-    declared = sorted(r.due_date for r in rows if r.due_date)
+    declared = sorted(r.due_date for r in rows if r.due_date and r.amount * sign >= 0)
     due: Check = "not_checked"
     if expected and any(r.invalid_due_date for r in rows):
         due = "unverified"
@@ -238,18 +282,24 @@ def three_way_match(
     """`None` significa fonte não enviada; lista vazia, fonte enviada sem registros."""
     if sum(source is not None for source in (invoices, payables, bank)) < 2:
         raise ThreeWayError("at_least_two_sources_required")
+    # A NF-e é em reais; um extrato em outra moeda não a liquida pelo mesmo número.
+    if invoices is not None and any(t.currency not in (None, "BRL") for t in bank or ()):
+        raise ThreeWayError("currency_mismatch")
 
     duplicates = _duplicate_invoices(invoices or ())
     unique = {
-        i: doc for i, doc in enumerate(invoices or (), start=1) if i not in duplicates
+        i: doc
+        for i, doc in enumerate(invoices or (), start=1)
+        if i not in duplicates and doc.purpose not in _NOT_PURCHASE
     }
     linked, without, ambiguous, contested = _link(unique, payables or ())
 
     owner: dict[int, int] = {}
+    sign = _payable_sign(payables or ())
     if payables is None:
         rows, owner = _from_invoices(unique)
     else:
-        rows = [_as_outflow(row) for row in payables]
+        rows = _to_settle(payables, sign)
     settled = _settle(rows, bank, window_days) if bank is not None else {}
 
     results = []
@@ -261,7 +311,12 @@ def three_way_match(
         due: Check = "not_checked"
         difference = None
         lines: list[int] = []
-        if index not in duplicates:
+        notices: list[Notice] = []
+        if doc.environment == _HOMOLOGATION:
+            notices.append("homologation_environment")
+        if doc.purpose in _NOT_PURCHASE:
+            notices.append("not_a_purchase")
+        if index in unique:
             lines = (
                 [line for line, i in owner.items() if i == index]
                 if payables is None
@@ -270,8 +325,10 @@ def three_way_match(
             if payables is not None:
                 missing: Check = "unverified" if index in contested else "not_found"
                 document = "ok" if mine else missing
+                if document == "ok" and doc.environment == _HOMOLOGATION:
+                    document = "unverified"  # sem valor fiscal, não comprova o título
             if mine:
-                supplier, amount, due, difference = _compare(doc, mine)
+                supplier, amount, due, difference = _compare(doc, mine, sign)
         results.append(
             InvoiceResult(
                 invoice=index,
@@ -284,6 +341,7 @@ def three_way_match(
                 settlement=_combine([settled[l][0] for l in lines if l in settled]),
                 amount_difference=difference,
                 payments=tuple(sorted({p for l in lines if l in settled for p in settled[l][1]})),
+                notices=tuple(notices),
             )
         )
 
@@ -300,4 +358,5 @@ def three_way_match(
         unmatched_payments=tuple(
             t.position for t in bank or () if t.amount < 0 and t.position not in used
         ),
+        credit_lines=tuple(r.line for r in payables or () if r.amount * sign < 0),
     )

@@ -84,3 +84,13 @@ def test_missing_file(client):
 def test_route_is_documented(client):
     operation = client.get("/openapi.json").json()["paths"][URL]["post"]
     assert {"200", "413", "415", "422"} <= set(operation["responses"])
+
+
+def test_huge_item_values_do_not_break_the_route(client):
+    huge = "999999999999999"
+    xml = nfe_xml().replace("<qCom>1.0000</qCom><vUnCom>10.00</vUnCom>",
+                            f"<qCom>{huge}</qCom><vUnCom>{huge}</vUnCom>")
+    response = analyze(client, "nota.xml", xml)
+    assert response.status_code == 200
+    findings = response.json()["documents"][0]["findings"]
+    assert "item_amount_mismatch" in [f["code"] for f in findings]

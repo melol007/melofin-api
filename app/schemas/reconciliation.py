@@ -76,6 +76,7 @@ class CsvInterpretation(BaseModel):
 
 
 class ReconciliationResponse(BaseModel):
+    rules_version: str = Field(description="Versão dos critérios usados nesta análise")
     summary: Summary
     interpretation: CsvInterpretation
     bank: list[BankEntry]

@@ -91,3 +91,14 @@ def test_errors_use_envelope(client, files, status, code):
 def test_route_is_documented(client):
     operation = client.get("/openapi.json").json()["paths"][URL]["post"]
     assert {"200", "413", "415", "422"} <= set(operation["responses"])
+
+
+def test_reversals_and_notices_are_exposed(client):
+    ledger = LEDGER + f"31/01/2026;-4,00;123;{ISSUER};{SECRET}\n".encode()
+    body = post(client, {**ALL, "csv_file": ("t.csv", ledger)}).json()
+    assert body["credit_lines"] == [3]
+    found = body["invoices"][0]
+    assert (found["amount_difference"], found["notices"]) == (
+        "-4.00", ["homologation_environment"]
+    )
+    assert found["document"] == "unverified"

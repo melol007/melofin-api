@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LIMITATIONS = [
     "Verifica somente as regras listadas em applied_rules; não é parecer nem atesta conformidade.",
@@ -32,6 +32,12 @@ class RuleOut(BaseModel):
     scope: str
     source: SourceOut
 
+    @field_validator("taxes", mode="before")
+    @classmethod
+    def stable_order(cls, taxes: object) -> list[str]:
+        # No catálogo é um conjunto, cuja ordem muda de um processo para outro.
+        return sorted(taxes)
+
 
 class AlertOut(BaseModel):
     code: Literal["required_field_missing", "scope_undetermined", "items_not_available"]
@@ -42,7 +48,7 @@ class AlertOut(BaseModel):
 
 
 class RTCCheckResponse(BaseModel):
-    catalog_version: str = Field(examples=["2026.12.16-1"])
+    catalog_version: str = Field(examples=["2026.12.18-1"])
     reference_date: date
     reference_date_source: Literal["informed", "issue_date"]
     model: str

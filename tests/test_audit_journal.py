@@ -103,3 +103,8 @@ def test_empty_journal():
 def test_invalid_parameters(kwargs):
     with pytest.raises(AuditError):
         AuditParameters(**kwargs)
+
+
+def test_round_multiple_below_one_cent_is_invalid():
+    with pytest.raises(AuditError):
+        AuditParameters(round_multiple=Decimal("1E-30"))

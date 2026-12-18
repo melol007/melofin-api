@@ -5,12 +5,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import AppError, ErrorDetail, ErrorResponse
+from app.api.contracts import upload_contract
+from app.core.errors import AppError, ErrorDetail
 from app.core.uploads import read_upload
 from app.modules.reconciliation.csv_parser import CsvError, parse_csv
 from app.modules.reconciliation.matching import (
     DEFAULT_WINDOW_DAYS,
     MAX_WINDOW_DAYS,
+    RULES_VERSION,
     MatchingError,
     reconcile,
 )
@@ -58,6 +60,7 @@ def _reconcile(
         raise AppError(422, exc.code, "Não foi possível conciliar os arquivos.") from None
 
     return ReconciliationResponse(
+        rules_version=RULES_VERSION,
         summary=Summary(
             bank_transactions=len(statement.transactions),
             ledger_rows=len(ledger.rows),
@@ -104,7 +107,7 @@ Column = Annotated[str | None, Form(max_length=100, description="Nome do cabeça
 @router.post(
     "/ofx-csv",
     summary="Sugestões de conciliação entre extrato OFX/QFX e razão em CSV",
-    responses={code: {"model": ErrorResponse} for code in (413, 415, 422)},
+    **upload_contract("reconciliation"),
 )
 async def reconcile_ofx_csv(
     request: Request,

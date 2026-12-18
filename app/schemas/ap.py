@@ -5,12 +5,15 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.ap.three_way import Check, Settlement
+from app.modules.ap.three_way import Check, Notice, Settlement
 
 LIMITATIONS = [
     "Triagem para revisão: nada é pago, baixado ou dado como conciliado.",
     "Retenções, descontos e juros aparecem como divergência de valor.",
     "O título é ligado à nota pelo primeiro número do documento.",
+    "O sinal dos títulos é o do saldo do CSV; o sinal oposto é tratado como estorno.",
+    "Estorno só é abatido na liquidação quando há um único título com o mesmo documento.",
+    "Nota de ajuste, devolução, crédito ou débito não é relacionada como compra.",
     "Não há validação de XSD, assinatura ou autorização na SEFAZ.",
 ]
 
@@ -40,6 +43,7 @@ class InvoiceMatch(_FromDomain):
     settlement: Settlement
     amount_difference: Decimal | None = Field(description="Títulos menos vNF", examples=["-0.01"])
     payments: list[int] = Field(description="Posições no OFX")
+    notices: list[Notice] = []
 
 
 class PayableOut(_FromDomain):
@@ -64,11 +68,14 @@ class RowIssueOut(BaseModel):
 
 
 class ThreeWayResponse(BaseModel):
+    rules_version: str = Field(description="Versão dos critérios usados nesta análise")
+    matching_rules_version: str = Field(description="Versão da conciliação usada na liquidação")
     sources: list[str] = Field(examples=[["xml", "csv", "ofx"]])
     documents: list[InvoiceSource]
     invoices: list[InvoiceMatch]
     payables: list[PayableOut]
     payables_without_invoice: list[int]
+    credit_lines: list[int] = Field(default=[], description="Linhas do CSV tratadas como estorno")
     ambiguous_payables: list[int]
     duplicate_payables: list[list[int]]
     unmatched_payments: list[PaymentOut]

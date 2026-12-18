@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.contracts import MARKET_CONTRACT
 from app.modules.market.quotes import CACHE_SECONDS, TICKERS, Quote, QuoteService
 
 # Valores inventados, redondos de propósito.
@@ -42,7 +43,11 @@ def get_quote_service() -> QuoteService:
     return QuoteService()  # um cache por processo
 
 
-@router.get("/quotes", summary="Cotações atrasadas de quatro ações, para demonstração")
+@router.get(
+    "/quotes",
+    summary="Cotações atrasadas de quatro ações, para demonstração",
+    **MARKET_CONTRACT,
+)
 def market_quotes(
     request: Request, service: Annotated[QuoteService, Depends(get_quote_service)]
 ) -> QuotesResponse:

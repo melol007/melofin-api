@@ -15,11 +15,15 @@ from typing import Literal
 from app.modules.reconciliation.csv_parser import CsvRow
 from app.modules.reconciliation.ofx_parser import OfxTransaction
 
+# Aumente ao mudar critérios, limiares ou heurísticas: a resposta informa a versão usada.
+RULES_VERSION = "2026.12.18-1"
 DEFAULT_WINDOW_DAYS = 3
 MAX_WINDOW_DAYS = 30
 REFERENCE_WINDOW_DAYS = 90  # evita ligar números de documento repetidos em épocas distantes
 MAX_CANDIDATE_PAIRS = 200_000  # muitos valores iguais tornariam a comparação quadrática
 MIN_REFERENCE_DIGITS = 3
+# "123/2" é documento 123, parcela 2. Datas (10/03/2026) não casam.
+_INSTALLMENT = re.compile(r"(?<![0-9/])([0-9]+)\s*/\s*([0-9]{1,2})(?![0-9/])")
 
 Kind = Literal["one_to_one", "grouped", "partial", "amount_divergence", "date_divergence"]
 Basis = Literal["reference", "same_day", "date_window"]
@@ -62,9 +66,24 @@ def _reference(document: str | None) -> str | None:
     return digits if len(digits) >= MIN_REFERENCE_DIGITS else None
 
 
-def _bank_references(item: OfxTransaction) -> set[str]:
+def _installment(document: str | None) -> tuple[str, int] | None:
+    """Número e parcela de um documento do razão terminado em "número/parcela"."""
+    found = list(_INSTALLMENT.finditer(document or ""))
+    if not found or found[-1].end() != len(document.rstrip()):
+        return None
+    number = found[-1][1].lstrip("0")
+    # "2026/45" costuma ser ano e sequência, não parcela.
+    if len(number) < MIN_REFERENCE_DIGITS or (len(number) == 4 and 1900 <= int(number) <= 2099):
+        return None
+    return number, int(found[-1][2])
+
+
+def _bank_references(item: OfxTransaction) -> tuple[set[str], set[tuple[str, int]]]:
+    """Blocos de dígitos e pares "número/parcela" citados no lançamento."""
     text = " ".join(filter(None, (item.name, item.memo, item.check_number)))
-    return {run.lstrip("0") for run in re.findall(r"[0-9]+", text)}
+    numbers = {run.lstrip("0") for run in re.findall(r"[0-9]+", text)}
+    parts = {(n.lstrip("0"), int(p)) for n, p in _INSTALLMENT.findall(text)}
+    return numbers, parts
 
 
 def _duplicates(keys: dict[int, tuple]) -> tuple[tuple[int, ...], ...]:
@@ -86,15 +105,25 @@ class _Matcher:
 
         # referência do documento -> linhas do razão; lançamento do extrato -> linhas citadas
         by_reference: dict[str, set[int]] = defaultdict(set)
+        installments: dict[str, dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
         for line, row in self.ledger.items():
-            if reference := _reference(row.document):
+            if installment := _installment(row.document):
+                number, part = installment
+                installments[number][part].add(line)
+            elif reference := _reference(row.document):
                 by_reference[reference].add(line)
-        self.cited = {
-            position: {
-                line for ref in _bank_references(item) for line in by_reference.get(ref, ())
-            }
-            for position, item in self.bank.items()
-        }
+
+        def cited(item: OfxTransaction) -> set[int]:
+            numbers, parts = _bank_references(item)
+            lines = {line for ref in numbers for line in by_reference.get(ref, ())}
+            for number in numbers & installments.keys():
+                # Sem a parcela no extrato, todas as parcelas do documento ficam citadas.
+                named = {part for ref, part in parts if ref == number}
+                for part in named or installments[number]:
+                    lines |= installments[number].get(part, set())
+            return lines
+
+        self.cited = {position: cited(item) for position, item in self.bank.items()}
 
         by_amount: dict[Decimal, list[int]] = defaultdict(list)
         for line, amount in self.amounts.items():

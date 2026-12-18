@@ -7,13 +7,17 @@ do vNF não é verificada e itens de serviço (ISSQN) podem gerar falso positivo
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Literal
 
 from app.modules.fiscal.nfe_parser import NFeDocument
 
+# Aumente ao mudar critérios, limiares ou heurísticas: a resposta informa a versão usada.
+RULES_VERSION = "2026.12.18-1"
 CENT = Decimal("0.01")
 ITEM_TOLERANCE = CENT  # critério interno, para absorver arredondamento
+# qCom e vUnCom têm até 25 dígitos cada; o contexto padrão (28) não comporta o produto.
+_PRODUCT_PRECISION = 60
 
 
 @dataclass(frozen=True)
@@ -54,8 +58,10 @@ def check_document(document: NFeDocument) -> list[Finding]:
 
         if None in (item.quantity, item.unit_price, item.gross):
             continue  # o parser já registrou o problema no campo
-        expected = (item.quantity * item.unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
-        if abs(expected - item.gross) > ITEM_TOLERANCE:
+        with localcontext(prec=_PRODUCT_PRECISION):
+            expected = (item.quantity * item.unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
+            mismatch = abs(expected - item.gross) > ITEM_TOLERANCE
+        if mismatch:
             path = f"det[{position}]/prod/vProd"
             findings.append(Finding("item_amount_mismatch", path, expected, item.gross))
 

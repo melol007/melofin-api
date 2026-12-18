@@ -6,10 +6,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import AppError, ErrorDetail, ErrorResponse
+from app.api.contracts import upload_contract
+from app.core.errors import AppError, ErrorDetail
 from app.core.uploads import UploadedFile, read_upload
 from app.core.zip_safety import read_zip
-from app.modules.ap.three_way import ThreeWayError, three_way_match
+from app.modules.ap.three_way import RULES_VERSION, ThreeWayError, three_way_match
 from app.modules.fiscal.nfe_parser import NFeDocument, NFeParseError, parse_nfe
 from app.modules.reconciliation.csv_parser import CsvError, parse_csv
 from app.modules.reconciliation.matching import (
@@ -17,6 +18,7 @@ from app.modules.reconciliation.matching import (
     MAX_WINDOW_DAYS,
     MatchingError,
 )
+from app.modules.reconciliation.matching import RULES_VERSION as MATCHING_RULES_VERSION
 from app.modules.reconciliation.ofx_parser import OfxError, parse_ofx
 from app.schemas.ap import (
     InvoiceMatch,
@@ -114,6 +116,8 @@ def _match(
                         for i in row_issues)  # fmt: skip
 
     return ThreeWayResponse(
+        rules_version=RULES_VERSION,
+        matching_rules_version=MATCHING_RULES_VERSION,
         sources=[name for name, file in (("xml", xml), ("csv", csv), ("ofx", ofx)) if file],
         documents=documents_out,
         invoices=matches,
@@ -129,6 +133,7 @@ def _match(
             for row in payables or ()
         ],
         payables_without_invoice=list(result.payables_without_invoice),
+        credit_lines=list(result.credit_lines),
         ambiguous_payables=list(result.ambiguous_payables),
         duplicate_payables=[list(group) for group in result.duplicate_payables],
         unmatched_payments=[
@@ -145,7 +150,7 @@ Column = Annotated[str | None, Form(max_length=100, description="Nome do cabeça
 @router.post(
     "/three-way-match",
     summary="Relaciona XML de compra, contas a pagar em CSV e extrato OFX (ao menos dois)",
-    responses={code: {"model": ErrorResponse} for code in (413, 415, 422)},
+    **upload_contract("three_way"),
 )
 async def three_way(
     request: Request,

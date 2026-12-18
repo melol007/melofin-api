@@ -15,8 +15,12 @@ DUE = date(2026, 12, 11)
 NAME = "Fornecedor Sintético Ltda"
 
 
-def invoice(total="100.00", installments=((DUE, "100.00"),), number="123"):
+def invoice(
+    total="100.00", installments=((DUE, "100.00"),), number="123", environment="1", purpose="1"
+):
     xml = nfe_xml(values=(total,), total=total)
+    xml = xml.replace("<tpAmb>2</tpAmb>", f"<tpAmb>{environment}</tpAmb>")
+    xml = xml.replace("</mod>", f"</mod><finNFe>{purpose}</finNFe>")
     xml = xml.replace("</CNPJ>", f"</CNPJ><xNome>{NAME}</xNome>", 1)
     xml = xml.replace("<nNF>123</nNF>", f"<nNF>{number}</nNF>")
     dups = "".join(f"<dup><dVenc>{d}</dVenc><vDup>{v}</vDup></dup>" for d, v in installments)
@@ -120,3 +124,58 @@ def test_payable_that_fits_two_invoices_is_not_assigned():
 def test_one_source_is_not_enough():
     with pytest.raises(ThreeWayError, match="at_least_two_sources_required"):
         three_way_match([invoice()])
+
+
+@pytest.mark.parametrize("sign", ["", "-"], ids=["positive-ledger", "negative-ledger"])
+def test_reversal_is_subtracted_in_either_sign_convention(sign):
+    credit = "30.00" if sign else "-30.00"
+    rows = [payable(2, f"{sign}100.00"), payable(3, credit)]
+    result = three_way_match([invoice("70.00", ((DUE, "70.00"),))], rows,
+                             [payment(amount="-70.00")])
+    found = result.invoices[0]
+    assert (found.amount, found.amount_difference) == ("ok", Decimal("0.00"))
+    assert (found.due_date, found.settlement) == ("ok", "paid")
+    assert result.credit_lines == (3,)
+    assert [p.settlement for p in result.payables] == ["paid", "not_checked"]
+    assert result.duplicate_payables == ()
+
+
+def test_full_reversal_is_neither_a_duplicate_nor_a_payment_due():
+    rows = [payable(2), payable(3, "-100.00")]
+    result = three_way_match([invoice()], rows, [])
+    found = result.invoices[0]
+    assert (found.amount, found.amount_difference) == ("divergent", Decimal("-100.00"))
+    assert found.settlement == "not_checked"
+    assert result.duplicate_payables == ()
+
+
+def test_reversal_that_fits_two_titles_is_not_netted():
+    rows = [payable(2, "50.00"), payable(3, "50.00"), payable(4, "-10.00")]
+    result = three_way_match(None, rows, [payment(amount="-40.00")])
+    assert result.credit_lines == (4,)
+    assert [p.settlement for p in result.payables] == ["not_found", "not_found", "not_checked"]
+
+
+def test_homologation_note_never_confirms_a_document():
+    found = three_way_match([invoice(environment="2")], [payable()]).invoices[0]
+    assert (found.document, found.notices) == ("unverified", ("homologation_environment",))
+
+
+@pytest.mark.parametrize("purpose", ["3", "4", "5", "6"])
+def test_note_that_is_not_a_purchase_is_not_matched(purpose):
+    result = three_way_match([invoice(purpose=purpose)], [payable()], [payment()])
+    found = result.invoices[0]
+    assert found.notices == ("not_a_purchase",)
+    assert checks(found) == ("not_checked",) * 5
+    assert result.payables_without_invoice == (2,)
+
+
+def test_complementary_note_is_still_a_purchase():
+    found = three_way_match([invoice(purpose="2")], [payable()]).invoices[0]
+    assert (found.document, found.notices) == ("ok", ())
+
+
+def test_foreign_currency_statement_does_not_settle_an_nfe():
+    foreign = OfxTransaction(1, 0, DUE, Decimal("-100.00"), "USD", "DEBIT")
+    with pytest.raises(ThreeWayError, match="currency_mismatch"):
+        three_way_match([invoice()], None, [foreign])

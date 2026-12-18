@@ -8,7 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import AppError, ErrorResponse
+from app.api.contracts import upload_contract
+from app.core.errors import AppError
 from app.core.uploads import read_upload
 from app.modules.fiscal.nfe_parser import NFeParseError, parse_nfe
 from app.modules.rtc.engine import Catalog, evaluate, load_catalog
@@ -68,7 +69,7 @@ def _check(data: bytes, reference_date: date | None) -> RTCCheckResponse:
 @router.post(
     "/check",
     summary="Alertas da Reforma Tributária do Consumo para uma NF-e/NFC-e",
-    responses={code: {"model": ErrorResponse} for code in (413, 415, 422)},
+    **upload_contract("rtc"),
 )
 async def check_rtc(
     request: Request,
