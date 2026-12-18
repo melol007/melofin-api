@@ -102,6 +102,32 @@ def test_reports_are_documented_as_pdf(client):
         assert {"413", "422", "429", "500"} <= set(responses)
 
 
+def test_goals_report_has_the_action_plan_when_the_target_is_missed(client):
+    body = {**JSON_REQUESTS["goals"], "target_amount": "20000.00", "months": 12}
+    scenario = client.post("/api/v1/pf/metas", json=body).json()["scenarios"][0]
+    plan = scenario["action_plan"]
+    assert scenario["target_reached"] is False
+    assert float(plan["shortfall"]) == pytest.approx(20000 - float(scenario["net_balance"]))
+    assert float(plan["required_contribution"]) > float(body["monthly_contribution"])
+    assert plan["months_needed"] > body["months"]
+    # O aporte sugerido cumpre a meta no prazo.
+    again = {**body, "monthly_contribution": plan["required_contribution"]}
+    redone = client.post("/api/v1/pf/metas", json=again).json()["scenarios"][0]
+    assert redone["target_reached"] is True and redone["action_plan"] is None
+    text, _ = check(client.post("/api/v1/pf/metas/pdf", json=body), "melofin-meta.pdf")
+    for expected in ("MeloFin Tech", "Plano de ação", "Faltam R$", "Evolução patrimonial"):
+        assert expected in text
+
+
+def test_logo_paths_are_fully_understood():
+    for data in (document.logo.WORDMARK, document.logo.TLD):
+        commands = list(document._path_commands(data))
+        assert commands[0][0] == "M" and commands[-1][0] == "Z"
+        xs = [value for c in commands if c[0] != "Z" for value in c[1::2]]
+        ys = [value for c in commands if c[0] != "Z" for value in c[2::2]]
+        assert 166 <= min(xs) and max(xs) <= 735 and 82 <= min(ys) and max(ys) <= 178
+
+
 def test_text_helpers():
     assert document.money(document.Decimal("1234567.5")) == "R$ 1.234.567,50"
     assert document.clean("a\x00b\n漢") == "a b ?"

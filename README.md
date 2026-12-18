@@ -90,6 +90,9 @@ mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e af
   (0,20% a.a. sobre o que passar de 10.000,00). As regras, com fontes e data de consulta, ficam em
   [`app/rules/pf/investments.json`](app/rules/pf/investments.json); revisar até 30/06/2027.
 
+Quando aporte, prazo e meta vêm juntos e a meta não é alcançada, o cenário traz `action_plan`:
+quanto falta, o aporte que cumpre o prazo e em quantos meses o aporte atual chegaria lá.
+
 ## Raio-X da fatura
 
 Envie um ou mais arquivos no campo `files` (até 5). Opções: `purchase_sign`, `statement_date`

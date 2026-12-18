@@ -18,6 +18,7 @@ from app.modules.pf.financing import (
     monthly_rate,
 )
 from app.schemas.pf import (
+    ActionPlan,
     AmortizationImpact,
     EvolutionPoint,
     ExtraEffect,
@@ -194,19 +195,13 @@ def simulate_financing(request: FinancingRequest) -> FinancingResponse:
         raise AppError(422, exc.code, _ERRORS[exc.code]) from None
 
 
-def _products(rates: GoalRates) -> list[goals.Product]:
-    products = []
-    selic, tr = rates.selic_annual_percent, rates.tr_monthly_percent
-    cdi, share = rates.cdi_annual_percent, rates.cdb_percent_of_cdi
-    if selic is not None and tr is not None:
-        rate = goals.savings_monthly_rate(selic, tr)
-        products.append(goals.Product("poupanca", rate, taxed=False))
-    if cdi is not None and share is not None:
-        products.append(goals.Product("cdb", goals.cdb_monthly_rate(cdi, share), taxed=True))
-    if selic is not None:
-        rate = goals.annual_to_monthly(selic)
-        products.append(goals.Product("tesouro_selic", rate, taxed=True, custody=True))
-    return products
+def goal_products(rates: GoalRates) -> list[goals.Product]:
+    return goals.build_products(
+        rates.selic_annual_percent,
+        rates.tr_monthly_percent,
+        rates.cdi_annual_percent,
+        rates.cdb_percent_of_cdi,
+    )
 
 
 def _scenario(request: GoalRequest, product: goals.Product) -> Scenario:
@@ -239,6 +234,15 @@ def _scenario(request: GoalRequest, product: goals.Product) -> Scenario:
     reached = None
     if target is not None:
         reached = months is not None and values["net_balance"] >= target
+    plan = None
+    # Só há prazo a cumprir quando aporte, prazo e meta vieram juntos.
+    if reached is False and request.months is not None:
+        required = goals.required_contribution(product, initial, target, months)
+        plan = ActionPlan(
+            shortfall=target - values["net_balance"],
+            required_contribution=required,
+            months_needed=goals.months_to_target(product, initial, contribution, target),
+        )
     return Scenario(
         product=product.key,
         monthly_rate_percent=(product.monthly_rate * 100).quantize(
@@ -248,6 +252,7 @@ def _scenario(request: GoalRequest, product: goals.Product) -> Scenario:
         months=months,
         monthly_contribution=contribution.quantize(Decimal("0.01")),
         evolution=points,
+        action_plan=plan,
         **values,
     )
 
@@ -268,7 +273,7 @@ _PRODUCT_TEXT = {
     **json_contract("goals", field="months"),
 )
 def plan_goal(request: GoalRequest) -> GoalResponse:
-    products = _products(request.rates)
+    products = goal_products(request.rates)
     if not products:
         raise AppError(422, "no_scenario", _ERRORS["no_scenario"])
     if request.monthly_contribution is None:

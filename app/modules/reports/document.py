@@ -6,12 +6,15 @@ então não pode virar comando. Fontes padrão do PDF (Helvetica), sem arquivos 
 
 import io
 import math
+import re
 import unicodedata
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 import pydyf
+
+from app.modules.reports import logo
 
 _BRASILIA = timezone(timedelta(hours=-3))
 WIDTH, HEIGHT, MARGIN = 595, 842, 42
@@ -27,15 +30,13 @@ _GRAPHITE = _rgb("18181b")
 _WHITE = (1, 1, 1)
 _BORDER = _rgb("e4e4e7")
 _SHADOW = _rgb("efeff1")
-_MINT = _rgb("5eead4")
+_INK = _rgb("111827")  # cor da logo
 _REST = _rgb("a1a1aa")
 # Séries em ordem fixa (paleta categórica padrão, segura para daltonismo).
 PALETTE = tuple(map(_rgb, ("257de0", "f47230", "00b894", "f2a600", "ee7fac", "008a17", "6a4ce2")))
-# Símbolo da MeloFin Tech numa grade de 12 x 12, com o y para baixo.
-_SYMBOL = ((0, 0), (3, 0), (6, 3), (9, 0), (12, 0), (12, 12), (9, 12), (9, 6), (6, 9), (3, 6),
-           (3, 12), (0, 12))  # fmt: skip
 _GRAY = (0.42, 0.45, 0.50)
-_STRIPE = (0.95, 0.96, 0.98)
+_STRIPE = _rgb("f7f9f9")
+_SOFT = _rgb("e7f0ef")  # teal suave dos cabeçalhos de tabela
 _BLACK = (0, 0, 0)
 
 # Larguras da Helvetica (milésimos do corpo) para os caracteres ASCII 32 a 126.
@@ -56,6 +57,41 @@ def money(value: Decimal) -> str:
 
 def number(value: Decimal | int) -> str:
     return format(value, "f").replace(".", ",") if isinstance(value, Decimal) else str(value)
+
+
+def _path_commands(data: str):
+    """Converte o subconjunto de SVG da logo (M H V L Q Z) em comandos de linha e Bézier."""
+    tokens = re.findall(r"[MHVLQZ]|-?\d+(?:\.\d+)?", data)
+    index, command = 0, ""
+    x = y = 0.0
+
+    def take() -> float:
+        nonlocal index
+        index += 1
+        return float(tokens[index - 1])
+
+    while index < len(tokens):
+        if tokens[index].isalpha():
+            command = tokens[index]
+            index += 1
+        if command == "Z":
+            yield ("Z",)
+            continue
+        if command == "Q":
+            qx, qy, nx, ny = take(), take(), take(), take()
+            yield ("C", x + (qx - x) * 2 / 3, y + (qy - y) * 2 / 3,
+                   nx + (qx - nx) * 2 / 3, ny + (qy - ny) * 2 / 3, nx, ny)  # fmt: skip
+            x, y = nx, ny
+            continue
+        if command == "H":
+            x = take()
+        elif command == "V":
+            y = take()
+        else:
+            x, y = take(), take()
+        yield ("M" if command == "M" else "L", x, y)
+        if command == "M":
+            command = "L"
 
 
 def clean(text: object) -> str:
@@ -104,25 +140,45 @@ class Report:
     def _new_page(self) -> None:
         self._page = pydyf.Stream(compress=True)
         self._pages.append(self._page)
-        self._rect(0, HEIGHT - 44, WIDTH, 44, _GRAPHITE)
-        self._rect(0, HEIGHT - 48, WIDTH, 4, _TEAL)
-        self._symbol(MARGIN, HEIGHT - 32, 20)
-        self._text(MARGIN + 28, HEIGHT - 27, "melofin", 15, bold=True, color=_WHITE)
-        after = MARGIN + 30 + text_width("melofin", 15, True)
-        self._text(after, HEIGHT - 27, ".tech", 9, color=_MINT)
-        right = WIDTH - MARGIN - text_width(self.title, 10, True)
-        self._text(right, HEIGHT - 26, self.title, 10, bold=True, color=_WHITE)
-        self.y = HEIGHT - 76
+        self._logo(MARGIN, HEIGHT - 52, 22)
+        for text, y, size, bold, color in (
+            ("MeloFin Tech", HEIGHT - 36, 7.5, True, _TEAL),
+            (self.title, HEIGHT - 49, 10.5, True, _INK),
+        ):
+            x = WIDTH - MARGIN - text_width(text, size, bold)
+            self._text(x, y, text, size, bold=bold, color=color)
+        self._rect(MARGIN, HEIGHT - 66, WIDTH - 2 * MARGIN, 1.4, _TEAL)
+        self.y = HEIGHT - 94
 
-    def _symbol(self, x: float, y: float, size: float) -> None:
-        """`y` é a base do símbolo."""
-        points = [(x + px * size / 12, y + size - py * size / 12) for px, py in _SYMBOL]
-        self._page.set_color_rgb(*_MINT)
+    def _logo(self, x: float, y: float, height: float) -> None:
+        """Vetor da logo do site; `y` é a base e a largura segue a proporção 569 x 96."""
+        scale = height / 96
+
+        def place(px: float, py: float) -> tuple[float, float]:
+            return round(x + (px - 166) * scale, 3), round(y + (178 - py) * scale, 3)
+
+        self._page.set_color_rgb(*_INK)
+        pairs = [tuple(map(float, pair.split(","))) for pair in logo.SYMBOL.split()]
+        # O símbolo vem numa grade própria: translate(150 66) scale(8).
+        points = [place(150 + px * 8, 66 + py * 8) for px, py in pairs]
         self._page.move_to(*points[0])
         for point in points[1:]:
             self._page.line_to(*point)
         self._page.close()
         self._page.fill()
+        for data in (logo.WORDMARK, logo.TLD):
+            for command, *values in _path_commands(data):
+                if command == "M":
+                    self._page.move_to(*place(*values))
+                elif command == "L":
+                    self._page.line_to(*place(*values))
+                elif command == "C":
+                    self._page.curve_to(
+                        *place(*values[0:2]), *place(*values[2:4]), *place(*values[4:6])
+                    )
+                else:
+                    self._page.close()
+            self._page.fill()
 
     def _rect(self, x: float, y: float, width: float, height: float, color: tuple) -> None:
         self._page.set_color_rgb(*color)
@@ -165,6 +221,52 @@ class Report:
         return True
 
     # blocos
+
+    def title_block(self, title: str, subtitle: str) -> None:
+        self._text(MARGIN, self.y, clean(title), 19, bold=True, color=_INK)
+        self.y -= 16
+        self.paragraph(subtitle, 9.5, _GRAY)
+        self.y -= 4
+
+    def banner(self, label: str, value: str, note: str) -> None:
+        """Número principal em um quadro escuro, para o dado que decide a leitura."""
+        height = 62
+        self._room(height + 12)
+        base = self.y - height + 10
+        self._rect(MARGIN, base, WIDTH - 2 * MARGIN, height, _TEAL)
+        self._text(MARGIN + 16, base + 45, clean(label), 8.5, bold=True, color=_WHITE)
+        self._text(MARGIN + 16, base + 22, clean(value), 20, bold=True, color=_WHITE)
+        self._text(MARGIN + 16, base + 9, fit(clean(note), 8, WIDTH - 2 * MARGIN - 32), 8,
+                   color=_WHITE)  # fmt: skip
+        self.y -= height + 12
+
+    def columns(
+        self, items: Sequence[tuple[str, Sequence[Decimal]]], names: Sequence[str]
+    ) -> None:
+        """Colunas empilhadas por período, para mostrar a evolução. Negativos contam como zero."""
+        highest = max((sum(max(v, Decimal(0)) for v in values) for _, values in items), default=0)
+        if highest <= 0:
+            return
+        height, left = 130, MARGIN + 66
+        slot = (WIDTH - MARGIN - left) / len(items)
+        self._room(height + 50)
+        self._legend(names, PALETTE)
+        base = self.y - height
+        for share in (0, 0.5, 1):
+            y = base + height * share
+            self._line([(left, y), (WIDTH - MARGIN, y)], _BORDER, 0.6)
+            label = money(highest * Decimal(str(share)))
+            self._text(left - 6 - text_width(label, 7), y - 2, label, 7, color=_GRAY)
+        for index, (label, values) in enumerate(items):
+            x, y = left + slot * index + slot * 0.2, base
+            for value, color in zip(values, PALETTE, strict=False):
+                part = height * float(max(value, Decimal(0)) / highest)
+                if part > 0:
+                    self._rect(x, y, slot * 0.6, part, color)
+                    y += part
+            center = x + slot * 0.3
+            self._text(center - text_width(label, 7) / 2, base - 11, label, 7, color=_GRAY)
+        self.y = base - 28
 
     def heading(self, text: str) -> None:
         self._room(80)  # não deixa o título sozinho no fim da página
@@ -214,18 +316,20 @@ class Report:
                 x += width
 
         def header() -> None:
+            self._rect(MARGIN, self.y - 5, area, 16, _SOFT)
             draw(headers, True, _TEAL)
-            self.y -= 13
+            self.y -= 17
 
-        self._room(40)
+        self._room(48)
         header()
         for position, row in enumerate(rows):
-            if self._room(12):
+            if self._room(14):
                 header()
-            if position % 2 == 0:
-                self._rect(MARGIN, self.y - 3, area, 12, _STRIPE)
+            if position % 2 == 1:
+                self._rect(MARGIN, self.y - 4, area, 14, _STRIPE)
             draw(row, False, _BLACK)
-            self.y -= 12
+            self.y -= 14
+        self._rect(MARGIN, self.y + 9, area, 0.6, _BORDER)
         self.y -= 8
 
     def bars(self, items: Sequence[tuple[str, Decimal]]) -> None:
@@ -336,6 +440,11 @@ class Report:
             if len(parts) > 1:  # fresta branca entre fatias
                 edge = [(cx + r * math.sin(angle), cy + r * math.cos(angle)) for r in (41, 69)]
                 self._line(edge, _WHITE, 1.5)
+            if value / total >= Decimal("0.06"):
+                middle = (angle + end) / 2
+                label = f"{(value * 100 / total).quantize(Decimal(1), ROUND_HALF_UP)}%"
+                x = cx + 55 * math.sin(middle) - text_width(label, 7.5, True) / 2
+                self._text(x, cy + 55 * math.cos(middle) - 2.5, label, 7.5, bold=True, color=_WHITE)
             angle = end
         amount = money(total)
         self._text(cx - text_width(amount, 9, True) / 2, cy - 1, amount, 9, bold=True)

@@ -100,6 +100,21 @@ def annual_to_monthly(annual_percent: Decimal) -> Decimal:
         return (1 + annual_percent / 100) ** (Decimal(1) / 12) - 1
 
 
+def build_products(
+    selic: Decimal | None, tr: Decimal | None, cdi: Decimal | None, cdb_share: Decimal | None
+) -> list[Product]:
+    """Só entram os produtos cujas taxas foram informadas."""
+    products = []
+    if selic is not None and tr is not None:
+        products.append(Product("poupanca", savings_monthly_rate(selic, tr), taxed=False))
+    if cdi is not None and cdb_share is not None:
+        products.append(Product("cdb", cdb_monthly_rate(cdi, cdb_share), taxed=True))
+    if selic is not None:
+        rate = annual_to_monthly(selic)
+        products.append(Product("tesouro_selic", rate, taxed=True, custody=True))
+    return products
+
+
 def _factors(rate: Decimal, months: int) -> list[Decimal]:
     factors = [Decimal(1)]
     for _ in range(months):

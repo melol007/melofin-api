@@ -160,6 +160,16 @@ class EvolutionPoint(BaseModel):
     gross_balance: Decimal
 
 
+class ActionPlan(BaseModel):
+    """Como chegar à meta não alcançada no prazo informado."""
+
+    shortfall: Decimal = Field(description="Quanto falta no saldo líquido ao fim do prazo")
+    required_contribution: Decimal = Field(description="Aporte mensal para cumprir o prazo")
+    months_needed: int | None = Field(
+        description="Prazo mantendo o aporte informado; nulo se passar do limite"
+    )
+
+
 class Scenario(BaseModel):
     product: Literal["poupanca", "cdb", "tesouro_selic"]
     monthly_rate_percent: Decimal = Field(description="Taxa mensal usada, arredondada")
@@ -173,6 +183,7 @@ class Scenario(BaseModel):
     custody_fee: Decimal | None
     net_balance: Decimal | None
     net_gain: Decimal | None
+    action_plan: ActionPlan | None = None
     evolution: list[EvolutionPoint] = Field(description="Saldo bruto, antes de tributos e custódia")
 
 

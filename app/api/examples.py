@@ -757,6 +757,7 @@ RESPONSES = {
       "custody_fee": "0.00",
       "net_balance": "2522.59",
       "net_gain": "22.59",
+      "action_plan": null,
       "evolution": [
         {
           "month": 1,
@@ -788,6 +789,7 @@ RESPONSES = {
       "custody_fee": "0.00",
       "net_balance": "2527.71",
       "net_gain": "27.71",
+      "action_plan": null,
       "evolution": [
         {
           "month": 1,
@@ -819,6 +821,7 @@ RESPONSES = {
       "custody_fee": "0.00",
       "net_balance": "2527.99",
       "net_gain": "27.99",
+      "action_plan": null,
       "evolution": [
         {
           "month": 1,
