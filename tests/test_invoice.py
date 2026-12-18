@@ -197,6 +197,37 @@ def test_slow_pdf_is_killed(monkeypatch):
         statement.extract_pdf_pages(make_pdf([["x"]]))
 
 
+def test_statement_with_transactions_header_closes_on_the_exact_total():
+    summary = """RESUMO DA FATURA ATUAL
+07 DEZ Alternativas de pagamento R$ 500,00
+10 DEZ Parcele a sua fatura 12x R$ 180,00
+14 JAN Próximas faturas R$ 183,33
+01/12 Limites disponíveis 9.000,00"""
+    transactions = """TRANSAÇÕES DE 07 NOV A 07 DEZ                 VALORES EM R$
+FULANO DE TAL                                  R$ 1.580,65
+14 NOV    •••• 1234 Loja Ficticia - Parcela 4/6          R$ 183,33
+20 NOV    •••• 1234 Mercado Ficticio                     R$ 1.000,00
+25 NOV    •••• 1234 Uber Ficticio - NuPay                R$ 407,58
+26 NOV    Estorno de Uber Ficticio - NuPay               −R$ 10,26
+Pagamentos e Financiamentos                              -R$ 1.766,99
+05 DEZ    99 FOOD LTDA                                   R$ 30,85
+07 DEZ    Pagamento em 07 DEZ                            −R$ 1.797,84
+07 DEZ    Pagamento recebido                             -R$ 1.797,84"""
+    parsed = statement.parse_pdf_lines([summary, transactions], date(2026, 12, 14), None)
+    amounts = [entry.amount for entry in parsed.entries]
+    assert amounts == [D("183.33"), D("1000.00"), D("407.58"), D("-10.26"), D("30.85")]
+    assert sum(amounts) == D("1611.50")
+    assert parsed.entries[0].description == "Loja Ficticia - Parcela 4/6"
+    assert parsed.issues == ()
+
+
+def test_typographic_minus_is_negative_without_the_header():
+    parsed = statement.parse_pdf_lines(
+        ["05/12 ESTORNO LOJA −R$ 10,00"], date(2026, 12, 14), None
+    )
+    assert [entry.amount for entry in parsed.entries] == [D("-10.00")]
+
+
 def test_invalid_date_in_pdf_is_reported():
     parsed = statement.parse_pdf_lines(["31/02 LOJA 1,00"], date(2026, 3, 1), None)
     assert (parsed.entries, parsed.issues) == ((), ((1, "invalid_date"),))

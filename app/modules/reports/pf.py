@@ -7,8 +7,8 @@ from app.modules.reports.document import Report, money, number
 from app.schemas.pf import FinancingRequest, FinancingResponse, GoalRequest, GoalResponse
 from app.schemas.pf_invoice import InvoiceResponse
 
-MAX_LISTED_ENTRIES = 500
 _SYSTEMS = {"sac": "SAC", "price": "Price"}
+_ASSETS = {"auto": "Automóvel", "imovel": "Imóvel"}
 _PRODUCTS = {"poupanca": "Poupança", "cdb": "CDB", "tesouro_selic": "Tesouro Selic"}
 _CATEGORIES = {
     "alimentacao": "Alimentação", "moradia": "Moradia", "transporte": "Transporte",
@@ -22,29 +22,80 @@ def _month(value: str) -> str:
     return f"{value[5:7]}/{value[:4]}"
 
 
+def _diagnosis(data: InvoiceResponse) -> list[tuple[str, str]]:
+    """Fatos tirados da própria análise; não é recomendação."""
+    improve = []
+    if data.by_category:
+        top = data.by_category[0]
+        improve.append(
+            f"{_CATEGORIES.get(top.name, top.name)} é o maior grupo de gastos, com "
+            f"{number(top.percent)}% do total."
+        )
+    if data.atypical:
+        improve.append(f"{len(data.atypical)} compra(s) bem acima do seu padrão: confira.")
+    possible = sum(e.duplicate_status == "possible" for e in data.entries)
+    if possible:
+        improve.append(f"{possible} lançamento(s) com cara de repetição.")
+
+    future = data.summary.future_installments
+    installments = (
+        f"Há cerca de {money(future)} em parcelas a vencer depois deste período."
+        if future > 0
+        else "Nenhuma parcela futura identificada."
+    )
+    if data.recurring:
+        total = sum((r.typical_amount for r in data.recurring), Decimal(0))
+        names = ", ".join(r.merchant for r in data.recurring[:4])
+        recurring = f"{len(data.recurring)} cobrança(s), cerca de {money(total)} por mês: {names}."
+    else:
+        recurring = "Nenhuma identificada. É preciso ver a cobrança em mais de um mês."
+    if data.budget:
+        over = [_month(b.month) for b in data.budget if b.exceeded]
+        goal = (
+            f"Orçamento de {money(data.budget[0].budget)} por mês: "
+            + (f"acima em {', '.join(over)}." if over else "dentro em todos os meses.")
+        )
+    else:
+        goal = "Nenhum orçamento informado. Informe um para acompanhar a meta mensal."
+    return [
+        ("Onde melhorar", " ".join(improve) or "Nada a destacar."),
+        ("Comprometimento futuro", installments),
+        ("Assinaturas e recorrências", recurring),
+        ("Status da meta", goal),
+    ]
+
+
 def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
     report = Report("Raio-X da fatura", data.rules_version, now)
     summary = data.summary
     report.heading("Resumo")
-    pairs = [
-        ("Período dos lançamentos", f"{summary.period_start:%d/%m/%Y} a "
-         f"{summary.period_end:%d/%m/%Y}"),
-        ("Gasto líquido (compras - estornos)", money(summary.net_spending)),
-        ("Compras", money(summary.purchases)),
-        ("Estornos", money(summary.refunds)),
-        ("Pagamentos (fora do gasto)", money(summary.payments)),
-        ("Parcelas a vencer (estimativa)", money(summary.future_installments)),
-    ]  # fmt: skip
+    report.paragraph(
+        f"Lançamentos de {summary.period_start:%d/%m/%Y} a {summary.period_end:%d/%m/%Y}."
+    )
+    report.cards(
+        [
+            ("Gasto líquido", money(summary.net_spending), "compras menos estornos"),
+            ("Compras", money(summary.purchases), ""),
+            ("Estornos", money(summary.refunds), "abatidos do gasto"),
+            ("Pagamentos", money(summary.payments), "fora do gasto"),
+            ("Parcelas a vencer", money(summary.future_installments), "estimativa"),
+            ("Lançamentos", str(len(data.entries)), f"{len(data.files)} arquivo(s)"),
+        ]
+    )
     if summary.declared_total is not None:
-        pairs.append(("Total informado da fatura", money(summary.declared_total)))
-        pairs.append(("Diferença para o informado", money(summary.difference_to_declared)))
-    report.key_values(pairs)
+        report.key_values([
+            ("Total informado da fatura", money(summary.declared_total)),
+            ("Diferença para o informado", money(summary.difference_to_declared)),
+        ])  # fmt: skip
 
     report.heading("Gastos por categoria")
-    report.bars([(_CATEGORIES.get(s.name, s.name), s.total) for s in data.by_category])
+    report.donut([(_CATEGORIES.get(s.name, s.name), s.total) for s in data.by_category], "no período")
 
     report.heading("Evolução por mês")
     report.bars([(_month(s.name), s.total) for s in data.by_month])
+
+    report.heading("Diagnóstico")
+    report.callouts(_diagnosis(data))
 
     report.heading("Maiores estabelecimentos")
     report.paragraph(f"Os maiores somam {number(data.top_merchants_percent)}% do gasto.")
@@ -76,13 +127,8 @@ def invoice_report(data: InvoiceResponse, now: datetime | None = None) -> bytes:
         )  # fmt: skip
 
     report.heading("Lançamentos")
-    listed = data.entries[:MAX_LISTED_ENTRIES]
-    if len(data.entries) > len(listed):
-        report.paragraph(
-            f"Listados {len(listed)} de {len(data.entries)} lançamentos; os totais usam todos."
-        )
     rows = []
-    for entry in listed:
+    for entry in data.entries:
         notes = []
         if entry.installment_total:
             notes.append(f"parc. {entry.installment_number}/{entry.installment_total}")
@@ -116,16 +162,51 @@ def financing_report(
 ) -> bytes:
     report = Report("Simulação de financiamento", data.rules_version, now)
     report.heading("Dados da simulação")
-    pairs = [
-        ("Valor do bem", money(request.asset_value)),
-        ("Entrada", money(data.down_payment)),
-        ("Valor financiado", money(data.financed_amount)),
-        ("Taxa mensal usada", f"{number(data.monthly_rate_percent)}%"),
-        ("Prazo", f"{data.term_months} meses"),
-    ]
-    if request.monthly_income is not None:
-        pairs.append(("Renda mensal informada", money(request.monthly_income)))
-    report.key_values(pairs)
+    kind = _ASSETS.get(data.asset_type, "Valor do bem")
+    report.cards(
+        [
+            (kind, money(request.asset_value), "valor do bem"),
+            ("Entrada", money(data.down_payment), ""),
+            ("Valor financiado", money(data.financed_amount), ""),
+            ("Taxa mensal usada", f"{number(data.monthly_rate_percent.normalize())}%", ""),
+            ("Prazo", f"{data.term_months} meses", ""),
+        ]
+        + (
+            [("Renda mensal informada", money(request.monthly_income), "")]
+            if request.monthly_income is not None
+            else []
+        )
+    )
+
+    report.heading("Renda mínima sugerida")
+    report.cards(
+        [
+            (
+                f"{_SYSTEMS[r.system]}: renda líquida mínima",
+                money(r.recommended_minimum_income),
+                f"maior parcela ({money(r.summary.highest_payment)}) em 30% da renda",
+            )
+            for r in data.results
+        ],
+        columns=2,
+    )
+
+    with_impact = [r for r in data.results if r.amortization_impact]
+    if with_impact:
+        report.heading("Efeito das amortizações extras")
+        cards = []
+        for r in with_impact:
+            impact, name = r.amortization_impact, _SYSTEMS[r.system]
+            cards += [
+                (f"{name}: juros economizados", money(impact.interest_saved), ""),
+                (f"{name}: prazo reduzido", f"{impact.months_reduced} mês(es)", ""),
+                (
+                    f"{name}: queda na parcela",
+                    money(impact.payment_reduction),
+                    f"no mês {impact.reference_month}" if impact.reference_month else "",
+                ),
+            ]
+        report.cards(cards)
 
     report.heading("Comparação")
     report.table(
@@ -136,6 +217,25 @@ def financing_report(
         [0.11, 0.09, 0.19, 0.19, 0.2, 0.22],
         right=(1, 2, 3, 4, 5),
     )  # fmt: skip
+    names = [_SYSTEMS[r.system] for r in data.results]
+    report.grouped(
+        [
+            ("Primeira parcela", [r.summary.first_payment for r in data.results]),
+            ("Última parcela", [r.summary.last_payment for r in data.results]),
+        ],
+        names,
+    )
+    report.grouped(
+        [
+            ("Juros totais", [r.summary.total_interest for r in data.results]),
+            ("Custo total", [r.summary.total_cost for r in data.results]),
+        ],
+        names,
+    )
+    report.heading("Parcela ao longo do prazo")
+    report.lines(
+        [(_SYSTEMS[r.system], [row.payment for row in r.schedule]) for r in data.results]
+    )
 
     for result in data.results:
         name = _SYSTEMS[result.system]
@@ -199,25 +299,44 @@ def goals_report(request: GoalRequest, data: GoalResponse, now: datetime | None 
     def amount(value: Decimal | None) -> str:
         return "-" if value is None else money(value)
 
+    reached = [s for s in data.scenarios if s.net_balance is not None]
+    if reached:
+        report.heading("Resultado")
+        report.cards(
+            [
+                (_PRODUCTS[s.product], money(s.net_balance), f"líquido em {s.months} meses")
+                for s in reached
+            ]
+        )
+        report.heading("Total aportado e rendimento líquido")
+        report.stacked(
+            [(_PRODUCTS[s.product], [s.total_contributed, s.net_gain]) for s in reached],
+            ["Total aportado", "Rendimento líquido"],
+        )
+
     report.heading("Comparação")
+    metrics = [
+        ("Prazo (meses)", lambda s: "-" if s.months is None else str(s.months)),
+        ("Aporte mensal", lambda s: money(s.monthly_contribution)),
+        ("Taxa mensal", lambda s: f"{number(s.monthly_rate_percent.normalize())}%"),
+        ("Total aportado", lambda s: amount(s.total_contributed)),
+        ("Saldo bruto", lambda s: amount(s.gross_balance)),
+        ("IOF", lambda s: amount(s.iof)),
+        ("Imposto de renda", lambda s: amount(s.income_tax)),
+        ("Custódia", lambda s: amount(s.custody_fee)),
+        ("Saldo líquido", lambda s: amount(s.net_balance)),
+        ("Rendimento líquido", lambda s: amount(s.net_gain)),
+    ]
+    count = len(data.scenarios)
     report.table(
-        ["Produto", "Meses", "Aporte", "Bruto", "IR + IOF", "Custódia", "Líquido"],
-        [[_PRODUCTS[s.product], "-" if s.months is None else str(s.months),
-          money(s.monthly_contribution), amount(s.gross_balance),
-          amount(None if s.income_tax is None else s.income_tax + s.iof),
-          amount(s.custody_fee), amount(s.net_balance)] for s in data.scenarios],
-        [0.16, 0.08, 0.15, 0.17, 0.14, 0.13, 0.17],
-        right=(1, 2, 3, 4, 5, 6),
-    )  # fmt: skip
+        ["", *(_PRODUCTS[s.product] for s in data.scenarios)],
+        [[label, *(value(s) for s in data.scenarios)] for label, value in metrics],
+        [0.25, *([0.75 / count] * count)],
+        right=tuple(range(1, count + 1)),
+    )
     missed = [_PRODUCTS[s.product] for s in data.scenarios if s.target_reached is False]
     if missed:
-        report.paragraph(f"Meta não alcançada no limite de prazo em: {', '.join(missed)}.")
-
-    with_balance = [(_PRODUCTS[s.product], s.net_balance) for s in data.scenarios
-                    if s.net_balance is not None]  # fmt: skip
-    if with_balance:
-        report.heading("Saldo líquido")
-        report.bars(with_balance)
+        report.paragraph(f"Meta não alcançada em: {', '.join(missed)}.")
 
     report.heading("Metodologia e limitações")
     report.bullets([*data.assumptions, *data.limitations])

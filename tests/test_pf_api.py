@@ -1,5 +1,7 @@
 """Integração de POST /api/v1/pf/financiamento."""
 
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -155,3 +157,28 @@ def test_goal_only_computes_scenarios_with_their_rates(client):
 def test_goal_invalid_requests(client, changes, code):
     response = plan(client, **changes)
     assert (response.status_code, response.json()["error"]["code"]) == (422, code)
+
+
+def test_minimum_income_and_amortization_impact(client):
+    body = {
+        "asset_value": "50000.00", "down_payment": "10000.00", "rate_percent": "1",
+        "rate_period": "monthly", "term_months": 48, "system": "price", "asset_type": "auto",
+    }  # fmt: skip
+    plain = client.post("/api/v1/pf/financiamento", json=body).json()
+    result = plain["results"][0]
+    highest = Decimal(result["summary"]["highest_payment"])
+    income = Decimal(result["recommended_minimum_income"])
+    assert plain["asset_type"] == "auto"
+    assert income * Decimal("0.30") >= highest > (income - Decimal("0.01")) * Decimal("0.30")
+    assert result["amortization_impact"] is None
+
+    body["extra_amortizations"] = [{"month": 6, "amount": "5000.00"}]
+    term = client.post("/api/v1/pf/financiamento", json=body).json()["results"][0]
+    assert term["amortization_impact"]["months_reduced"] > 0
+    assert term["amortization_impact"]["payment_reduction"] == "0.00"
+
+    body["extra_strategy"] = "reduce_payment"
+    lower = client.post("/api/v1/pf/financiamento", json=body).json()["results"][0]
+    impact = lower["amortization_impact"]
+    assert (impact["months_reduced"], impact["reference_month"]) == (0, 7)
+    assert Decimal(impact["payment_reduction"]) > 0

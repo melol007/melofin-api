@@ -66,6 +66,10 @@ mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e af
   parcela ou a cota; `reduce_payment` recalcula pelos meses que faltam.
 - Limites: prazo de até 420 meses, financiado mínimo de 100,00, taxa mensal de até 100% e, na
   Price, `(1 + i)^n` de até 1000.
+- `asset_type` (`auto` ou `imovel`) é opcional e só identifica a simulação.
+- `recommended_minimum_income`: maior parcela dividida por 0,30, por sistema.
+- `amortization_impact`: meses reduzidos, juros economizados e a queda da parcela no mês
+  seguinte à última amortização extra.
 - Não inclui seguros, tarifas, IOF nem correção do saldo (TR, IPCA). Não é o CET nem aprovação
   de crédito.
 
@@ -108,7 +112,10 @@ conciliação.
 análise e recalculam no servidor: não se envia resultado pronto nem HTML. Cada página traz a data
 de geração (horário de Brasília) e a versão das regras. São gerados em memória com `pydyf`
 (Python puro) e fontes padrão do PDF; caracteres fora do Windows-1252 saem como `?`. A fatura
-lista até 500 lançamentos, e os totais usam todos. Não há relatórios em PDF para PJ.
+lista todos os lançamentos. Os relatórios trazem gráficos vetoriais. Não há PDF para PJ.
+
+Em faturas PDF com o cabeçalho `TRANSAÇÕES` (padrão Nubank), só valem as linhas depois dele
+que começam com `DD MMM`, e o pagamento da fatura anterior é ignorado.
 
 ## Privacidade e retenção zero
 

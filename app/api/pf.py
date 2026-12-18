@@ -1,6 +1,6 @@
 """Rotas de Pessoa Física: só HTTP e montagem da resposta."""
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter
 
@@ -12,11 +12,13 @@ from app.modules.pf.financing import (
     RULES_VERSION,
     FinancingError,
     Schedule,
+    Strategy,
     System,
     build_schedule,
     monthly_rate,
 )
 from app.schemas.pf import (
+    AmortizationImpact,
     EvolutionPoint,
     ExtraEffect,
     FinancingRequest,
@@ -74,6 +76,32 @@ def _summary(schedule: Schedule, down_payment: Decimal) -> FinancingSummary:
     )
 
 
+# Regra de mercado: a parcela não deve passar de 30% da renda líquida.
+INCOME_SHARE = Decimal("0.30")
+
+
+def _impact(
+    baseline: Schedule, schedule: Schedule, last_extra: int, strategy: Strategy
+) -> AmortizationImpact:
+    before = after = month = None
+    reduction = Decimal("0.00")
+    # A última parcela só acerta centavos e o saldo que sobra: não serve de comparação.
+    if last_extra < schedule.months - 1:
+        month = last_extra + 1
+        before = baseline.rows[last_extra].payment
+        after = schedule.rows[last_extra].payment
+        reduction = before - after
+    return AmortizationImpact(
+        strategy=strategy,
+        months_reduced=baseline.months - schedule.months,
+        interest_saved=baseline.total_interest - schedule.total_interest,
+        reference_month=month,
+        payment_without_extra=before,
+        payment_with_extra=after,
+        payment_reduction=reduction,
+    )
+
+
 def _simulate(request: FinancingRequest) -> FinancingResponse:
     if request.down_payment >= request.asset_value:
         raise FinancingError("down_payment_too_high")
@@ -99,7 +127,7 @@ def _simulate(request: FinancingRequest) -> FinancingResponse:
             system, financed, rate, request.term_months, extras, request.extra_strategy
         )
         summary = _summary(schedule, down_payment)
-        effect = None
+        effect = impact = None
         if extras:
             baseline = build_schedule(system, financed, rate, request.term_months)
             effect = ExtraEffect(
@@ -107,6 +135,7 @@ def _simulate(request: FinancingRequest) -> FinancingResponse:
                 interest_saved=baseline.total_interest - schedule.total_interest,
                 months_saved=baseline.months - schedule.months,
             )
+            impact = _impact(baseline, schedule, max(extras), request.extra_strategy)
         commitment = None
         if request.monthly_income is not None:
             commitment = IncomeCommitment(
@@ -119,6 +148,10 @@ def _simulate(request: FinancingRequest) -> FinancingResponse:
                 summary=summary,
                 income_commitment=commitment,
                 extra_effect=effect,
+                recommended_minimum_income=(summary.highest_payment / INCOME_SHARE).quantize(
+                    Decimal("0.01"), rounding=ROUND_CEILING
+                ),
+                amortization_impact=impact,
                 schedule=[ScheduleRow.model_validate(row) for row in schedule.rows],
             )
         )
@@ -142,6 +175,7 @@ def _simulate(request: FinancingRequest) -> FinancingResponse:
         down_payment=down_payment,
         monthly_rate_percent=(rate * 100).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP),
         term_months=request.term_months,
+        asset_type=request.asset_type,
         results=results,
         assumptions=assumptions,
     )

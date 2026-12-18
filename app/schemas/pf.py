@@ -22,6 +22,9 @@ class _Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+AssetType = Literal["auto", "imovel"]
+
+
 class ExtraAmortization(_Input):
     month: int = Field(ge=1, le=MAX_TERM_MONTHS, description="Depois da parcela deste mês")
     amount: Money = Field(gt=0)
@@ -42,6 +45,7 @@ class FinancingRequest(_Input):
     extra_amortizations: list[ExtraAmortization] = Field(default=[], max_length=MAX_TERM_MONTHS)
     extra_strategy: Strategy = "reduce_term"
     monthly_income: Money | None = Field(default=None, gt=0)
+    asset_type: AssetType | None = Field(default=None, description="Só identifica a simulação")
 
 
 class _FromDomain(BaseModel):
@@ -80,11 +84,23 @@ class ExtraEffect(BaseModel):
     months_saved: int
 
 
+class AmortizationImpact(BaseModel):
+    strategy: Strategy
+    months_reduced: int
+    interest_saved: Decimal
+    reference_month: int | None = Field(description="Mês seguinte à última amortização extra")
+    payment_without_extra: Decimal | None
+    payment_with_extra: Decimal | None
+    payment_reduction: Decimal = Field(description="Queda da parcela no mês de referência")
+
+
 class SystemResult(BaseModel):
     system: System
     summary: FinancingSummary
     income_commitment: IncomeCommitment | None
     extra_effect: ExtraEffect | None
+    recommended_minimum_income: Decimal = Field(description="Maior parcela dividida por 30%")
+    amortization_impact: AmortizationImpact | None
     schedule: list[ScheduleRow]
 
 
@@ -94,6 +110,7 @@ class FinancingResponse(BaseModel):
     down_payment: Decimal
     monthly_rate_percent: Decimal = Field(description="Taxa mensal usada, arredondada")
     term_months: int
+    asset_type: AssetType | None
     results: list[SystemResult]
     assumptions: list[str]
     limitations: list[str] = FINANCING_LIMITATIONS

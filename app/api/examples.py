@@ -630,6 +630,7 @@ RESPONSES = {
   "down_payment": "300.00",
   "monthly_rate_percent": "1.00000000",
   "term_months": 3,
+  "asset_type": null,
   "results": [
     {
       "system": "sac",
@@ -649,6 +650,8 @@ RESPONSES = {
         "note": "Estimativa sobre a renda informada; não é aprovação de crédito."
       },
       "extra_effect": null,
+      "recommended_minimum_income": "1373.34",
+      "amortization_impact": null,
       "schedule": [
         {
           "month": 1,
@@ -694,6 +697,8 @@ RESPONSES = {
         "note": "Estimativa sobre a renda informada; não é aprovação de crédito."
       },
       "extra_effect": null,
+      "recommended_minimum_income": "1360.10",
+      "amortization_impact": null,
       "schedule": [
         {
           "month": 1,

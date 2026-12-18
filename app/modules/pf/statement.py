@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import threading
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -38,9 +39,19 @@ _DATE = rf"\d{{2}}/\d{{2}}(?:/\d{{4}}|/\d{{2}})?|\d{{1,2}}\s+(?:{'|'.join(_MONTH
 _STARTS_WITH_DATE = re.compile(rf"\s*(?:{_DATE})", re.IGNORECASE)
 _PDF_LINE = re.compile(
     rf"\s*(?P<date>{_DATE})\s+(?P<description>.+?)\s+"
-    r"(?P<amount>-?\s?(?:R\$\s?)?-?\d{1,3}(?:\.\d{3})*,\d{2}-?)\s*",
+    r"(?P<amount>-?\s*(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}-?)\s*",
     re.IGNORECASE,
 )
+# Faturas como a do Nubank escrevem o negativo com o sinal tipográfico, não com o hífen.
+_MINUS = str.maketrans("\u2212\u2013", "--")
+# Cabeçalho da lista de lançamentos; o que vem antes é resumo, simulação e limites.
+_SECTION = re.compile(
+    rf"^\s*TRANSA[ÇC][ÕO]ES\b|\bTRANSA[ÇC][ÕO]ES\s+DE\s+\d{{1,2}}\s+(?:{'|'.join(_MONTHS)})\b"
+)
+_SECTION_DATE = re.compile(rf"\s*\d{{1,2}}\s+(?:{'|'.join(_MONTHS)})\b", re.IGNORECASE)
+# Quitação da fatura anterior: não é gasto nem estorno desta.
+_BILL_PAYMENT = re.compile(r"\bPAGAMENTO\s+(?:EM\s+\d{1,2}\s+[A-Z]{3}|RECEBIDO)\b", re.IGNORECASE)
+_CARD_DIGITS = re.compile(r"^[•·*.]{2,}\s*\d{4}\s+")
 
 
 class StatementError(Exception):
@@ -159,26 +170,42 @@ def _pdf_date(value: str, statement_date: date | None) -> date | None:
 def parse_pdf_lines(
     pages: Sequence[str], statement_date: date | None, purchase_sign: PurchaseSign | None
 ) -> Parsed:
-    """Reconhece linhas `data  descrição  valor`. O que começa com data e não casa é apontado."""
+    """Reconhece linhas `data  descrição  valor`. O que começa com data e não casa é apontado.
+
+    Se houver o cabeçalho `TRANSAÇÕES`, só valem as linhas depois dele que começam com `DD MMM`,
+    e o pagamento da fatura anterior é ignorado.
+    """
     if not any(page.strip() for page in pages):
         raise StatementError("pdf_without_text")
     sign = -1 if purchase_sign == "negative" else 1
     entries, issues = [], []
-    lines = [line for page in pages for line in page.splitlines()]
+    lines = [
+        unicodedata.normalize("NFC", line).translate(_MINUS)
+        for page in pages
+        for line in page.splitlines()
+    ]
+    header = next((n for n, line in enumerate(lines, start=1) if _SECTION.search(line)), None)
+    starts = _SECTION_DATE if header else _STARTS_WITH_DATE
     for number, line in enumerate(lines, start=1):
+        if header and (number <= header or not _SECTION_DATE.match(line)):
+            continue
         match = _PDF_LINE.fullmatch(line)
         if not match:
-            if _STARTS_WITH_DATE.match(line):
+            if starts.match(line):
                 issues.append((number, "unrecognized_line"))
             continue
         when = _pdf_date(match["date"], statement_date)
         if when is None:
             issues.append((number, "invalid_date"))
             continue
-        raw = match["amount"].replace("R$", "").replace(" ", "")
+        raw = re.sub(r"R\$|\s", "", match["amount"], flags=re.IGNORECASE)
         amount = Decimal(raw.strip("-").replace(".", "").replace(",", "."))
         if "-" in raw:
             amount = -amount
         description = " ".join(match["description"].split())
+        if header:
+            if _BILL_PAYMENT.search(description):
+                continue
+            description = _CARD_DIGITS.sub("", description)
         entries.append(RawEntry(number, when, amount * sign, description))
     return Parsed(tuple(entries), tuple(issues))
