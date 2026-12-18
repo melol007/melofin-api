@@ -50,7 +50,10 @@ Existentes: mesmos caminhos e mesma entrada. Mudanças de comportamento:
 - PDF: leitura com `pypdf` em processo separado; escrita com `pydyf`. Ambos em Python puro.
 - Taxas nunca são presumidas no planejador de metas.
 - Simples Nacional fica fora da regra RTC até haver orientação técnica.
-- Fontes com redistribuição restrita ou não confirmada ficam desligadas no `render.yaml`.
+- Fontes com redistribuição restrita ou não confirmada ficam desligadas no `render.yaml`. O
+  serviço publicado não aplicou o valor de moedas do arquivo: `MELOFIN_FX_FEED_ENABLED=false` foi
+  definido direto no painel do Render em 18/12/2026. Confira as variáveis no painel após mudar o
+  `render.yaml`.
 
 ## Variáveis de ambiente novas
 
@@ -75,8 +78,12 @@ fonte de mercado retornou sem falha; a primeira página de cada relatório foi c
 
 ## Pendências e o que não foi verificado
 
-- **Linux e Render:** o limite de memória do processo de PDF só existe no Linux e não foi testado.
-  Consumo e tempo de resposta no plano gratuito não foram medidos.
+- **Linux e Render:** em produção, um PDF fictício de uma página foi lido (4,3 s) e um relatório
+  de financiamento foi gerado (0,5 s). PDFs grandes, o limite de memória sob carga e o consumo no
+  plano gratuito não foram medidos.
+- **Indicadores em produção:** em 18/12/2026, meta Selic (432) e IPCA de 12 meses (13522) saíram
+  `unavailable` em duas consultas com cinco minutos de intervalo. As outras três séries vieram.
+  A causa não foi investigada.
 - **Dados reais:** faturas, extratos OFX, categorias e heurísticas não foram calibrados com
   arquivos de bancos.
 - **Séries do BCB:** só a 432 foi confirmada no catálogo oficial; 4389, 433, 13522 e 226 foram
