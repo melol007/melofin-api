@@ -1,8 +1,9 @@
 """Parte comum do OpenAPI: erros documentados e exemplos de request e response."""
 
+import json
 from typing import Any
 
-from app.api.examples import REQUESTS, RESPONSES
+from app.api.examples import JSON_REQUESTS, REQUESTS, RESPONSES
 from app.core.errors import ErrorResponse
 
 # status -> (descrição, código de exemplo, mensagem de exemplo)
@@ -83,3 +84,24 @@ MARKET_CONTRACT: dict[str, Any] = {
         },
     }
 }
+
+
+def json_contract(name: str) -> dict[str, Any]:
+    """Como `upload_contract`, para as rotas que recebem JSON."""
+    errors = {status: response for status, response in _errors().items()
+              if status in (413, 422, 429, 500)}
+    errors[413]["description"] = "Requisição acima do limite"
+    errors[413]["content"] = {"application/json": {"example": {"error": {
+        "code": "payload_too_large", "message": "Conteúdo maior que o limite.", "details": []}}}}
+    errors[422]["description"] = "Parâmetro inválido ou combinação não simulável"
+    errors[422]["content"] = {"application/json": {"example": {"error": {
+        "code": "validation_error", "message": "Parâmetros inválidos.",
+        "details": [{"field": "body.term_months", "code": "less_than_equal"}]}}}}
+    request = json.dumps(JSON_REQUESTS[name], ensure_ascii=False, indent=2)
+    return {
+        "description": f"Exemplo de request, com dados fictícios:\n\n```json\n{request}\n```",
+        "responses": {
+            200: {"content": {"application/json": {"example": RESPONSES[name]}}},
+            **errors,
+        },
+    }

@@ -20,6 +20,7 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/audit/journal-anomalies` | `file`: CSV; `seed` e limiares | exceções e amostra reproduzível |
 | `POST /api/v1/ap/three-way-match` | ao menos duas entre `xml_file`, `csv_file`, `ofx_file` | divergências de fornecedor, documento, valor, vencimento e liquidação |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
+| `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
 
 Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace. Em
 `/docs`, cada rota de envio lista os erros 400, 413, 415, 422, 429 e 500 e traz um exemplo de
@@ -41,6 +42,25 @@ curl -F "file=@razao.csv" -F "seed=42" http://127.0.0.1:8000/api/v1/audit/journa
 
 Quando cabeçalhos, decimais ou datas do CSV são ambíguos, a API responde 422 e pede o
 mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e afins).
+
+## Simulador de financiamento
+
+```json
+{"asset_value": "300000.00", "down_payment": "60000.00", "rate_percent": "10.5",
+ "rate_period": "annual", "term_months": 360, "system": "both", "monthly_income": "12000.00",
+ "extra_amortizations": [{"month": 24, "amount": "10000.00"}], "extra_strategy": "reduce_term"}
+```
+
+- Taxa em porcentagem. Anual `effective` (padrão): `(1 + a)^(1/12) - 1`; `nominal`: `a / 12`.
+- Parcelas mensais postecipadas. Juros do mês: saldo x taxa, ao centavo (meio para cima).
+- Price: `PMT = P x i / (1 - (1 + i)^-n)`. SAC: cota `P / n`. Ambas arredondadas para o
+  centavo acima; a última parcela quita o saldo.
+- Amortização extra vale depois da parcela do mês, limitada ao saldo. `reduce_term` mantém a
+  parcela ou a cota; `reduce_payment` recalcula pelos meses que faltam.
+- Limites: prazo de até 420 meses, financiado mínimo de 100,00, taxa mensal de até 100% e, na
+  Price, `(1 + i)^n` de até 1000.
+- Não inclui seguros, tarifas, IOF nem correção do saldo (TR, IPCA). Não é o CET nem aprovação
+  de crédito.
 
 ## Privacidade e retenção zero
 

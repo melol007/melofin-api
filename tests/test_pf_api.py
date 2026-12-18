@@ -1,0 +1,97 @@
+"""Integração de POST /api/v1/pf/financiamento."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.examples import JSON_REQUESTS, RESPONSES
+from app.core.config import Settings
+from app.main import create_app
+
+URL = "/api/v1/pf/financiamento"
+BASE = JSON_REQUESTS["financing"]
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app(Settings(environment="test")))
+
+
+def post(client, **changes):
+    return client.post(URL, json={**BASE, **changes})
+
+
+def test_documented_example_is_the_real_response(client):
+    response = post(client)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == RESPONSES["financing"]
+
+
+def test_income_commitment_is_optional_and_labelled_as_estimate(client):
+    body = post(client).json()
+    commitment = body["results"][0]["income_commitment"]
+    assert commitment["first_payment_percent"] == "8.24"
+    assert "não é aprovação" in commitment["note"]
+    assert post(client, monthly_income=None).json()["results"][0]["income_commitment"] is None
+
+
+def test_extra_amortization_reports_the_hypothesis_and_the_savings(client):
+    body = post(
+        client,
+        term_months=120,
+        asset_value="120000.00",
+        down_payment="0",
+        system="sac",
+        extra_amortizations=[{"month": 12, "amount": "20000.00"}],
+    ).json()
+    (result,) = body["results"]
+    assert result["extra_effect"]["months_saved"] == 20
+    assert result["extra_effect"]["interest_saved"] != "0.00"
+    assert any("reduz o prazo" in text for text in body["assumptions"])
+
+
+def test_annual_rate_is_converted_and_stated(client):
+    body = post(client, rate_percent="12", rate_period="annual").json()
+    assert body["monthly_rate_percent"] == "0.94887929"
+    assert any("efetiva" in text for text in body["assumptions"])
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"asset_value": "0"}, "validation_error"),
+        ({"asset_value": "-1"}, "validation_error"),
+        ({"asset_value": "1e30"}, "validation_error"),
+        ({"asset_value": "1500.001"}, "validation_error"),
+        ({"asset_value": "NaN"}, "validation_error"),
+        ({"down_payment": "-1"}, "validation_error"),
+        ({"rate_percent": "-0.1"}, "validation_error"),
+        ({"term_months": 0}, "validation_error"),
+        ({"term_months": 421}, "validation_error"),
+        ({"monthly_income": "0"}, "validation_error"),
+        ({"installment": "10.00"}, "validation_error"),
+        ({"down_payment": "1500.00"}, "down_payment_too_high"),
+        ({"down_payment": "1400.01"}, "financed_amount_too_small"),
+        ({"rate_percent": "101"}, "monthly_rate_out_of_range"),
+        ({"rate_percent": "10", "term_months": 420}, "rate_term_out_of_range"),
+        ({"extra_amortizations": [{"month": 4, "amount": "1"}]}, "extra_month_out_of_range"),
+        ({"extra_amortizations": [{"month": 1, "amount": "0"}]}, "validation_error"),
+        (
+            {"extra_amortizations": [{"month": 1, "amount": "1"}, {"month": 1, "amount": "2"}]},
+            "duplicated_extra_month",
+        ),
+    ],
+)
+def test_invalid_requests_use_the_envelope(client, changes, code):
+    response = post(client, **changes)
+    assert (response.status_code, response.json()["error"]["code"]) == (422, code)
+
+
+def test_malformed_json_is_a_validation_error(client):
+    response = client.post(URL, content=b"{", headers={"Content-Type": "application/json"})
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "validation_error")
+
+
+def test_route_is_documented(client):
+    operation = client.get("/openapi.json").json()["paths"][URL]["post"]
+    assert {"200", "413", "422", "429", "500"} <= set(operation["responses"])

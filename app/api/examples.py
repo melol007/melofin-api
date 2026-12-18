@@ -99,6 +99,10 @@ NEWFILEUID:NONE
     },
 }
 
+JSON_REQUESTS = {
+    "financing": {"asset_value": "1500.00", "down_payment": "300.00", "rate_percent": "1", "rate_period": "monthly", "term_months": 3, "system": "both", "monthly_income": "5000.00"},
+}
+
 RESPONSES = {
     "nfe": json.loads(r"""
 {
@@ -409,6 +413,116 @@ RESPONSES = {
     "Estorno só é abatido na liquidação quando há um único título com o mesmo documento.",
     "Nota de ajuste, devolução, crédito ou débito não é relacionada como compra.",
     "Não há validação de XSD, assinatura ou autorização na SEFAZ."
+  ]
+}
+"""),
+    "financing": json.loads(r"""
+{
+  "rules_version": "2026.12.18-1",
+  "financed_amount": "1200.00",
+  "down_payment": "300.00",
+  "monthly_rate_percent": "1.00000000",
+  "term_months": 3,
+  "results": [
+    {
+      "system": "sac",
+      "summary": {
+        "months": 3,
+        "first_payment": "412.00",
+        "last_payment": "404.00",
+        "highest_payment": "412.00",
+        "total_interest": "24.00",
+        "total_extra_amortization": "0",
+        "total_paid": "1224.00",
+        "total_cost": "1524.00"
+      },
+      "income_commitment": {
+        "first_payment_percent": "8.24",
+        "highest_payment_percent": "8.24",
+        "note": "Estimativa sobre a renda informada; não é aprovação de crédito."
+      },
+      "extra_effect": null,
+      "schedule": [
+        {
+          "month": 1,
+          "payment": "412.00",
+          "interest": "12.00",
+          "amortization": "400.00",
+          "extra_amortization": "0",
+          "balance": "800.00"
+        },
+        {
+          "month": 2,
+          "payment": "408.00",
+          "interest": "8.00",
+          "amortization": "400.00",
+          "extra_amortization": "0",
+          "balance": "400.00"
+        },
+        {
+          "month": 3,
+          "payment": "404.00",
+          "interest": "4.00",
+          "amortization": "400.00",
+          "extra_amortization": "0",
+          "balance": "0.00"
+        }
+      ]
+    },
+    {
+      "system": "price",
+      "summary": {
+        "months": 3,
+        "first_payment": "408.03",
+        "last_payment": "408.02",
+        "highest_payment": "408.03",
+        "total_interest": "24.08",
+        "total_extra_amortization": "0",
+        "total_paid": "1224.08",
+        "total_cost": "1524.08"
+      },
+      "income_commitment": {
+        "first_payment_percent": "8.16",
+        "highest_payment_percent": "8.16",
+        "note": "Estimativa sobre a renda informada; não é aprovação de crédito."
+      },
+      "extra_effect": null,
+      "schedule": [
+        {
+          "month": 1,
+          "payment": "408.03",
+          "interest": "12.00",
+          "amortization": "396.03",
+          "extra_amortization": "0",
+          "balance": "803.97"
+        },
+        {
+          "month": 2,
+          "payment": "408.03",
+          "interest": "8.04",
+          "amortization": "399.99",
+          "extra_amortization": "0",
+          "balance": "403.98"
+        },
+        {
+          "month": 3,
+          "payment": "408.02",
+          "interest": "4.04",
+          "amortization": "403.98",
+          "extra_amortization": "0",
+          "balance": "0.00"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    "Parcelas mensais postecipadas; juros arredondados ao centavo em cada mês.",
+    "Parcela ou cota arredondada para o centavo acima; a última quita o saldo."
+  ],
+  "limitations": [
+    "Simulação: não é proposta, oferta nem aprovação de crédito.",
+    "Não inclui seguros, tarifas, IOF ou correção do saldo (TR, IPCA); não é o CET.",
+    "O contrato da instituição pode usar outra data, contagem de dias ou arredondamento."
   ]
 }
 """),
