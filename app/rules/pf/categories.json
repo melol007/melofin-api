@@ -1,0 +1,41 @@
+{
+  "rules_version": "2026.12.18-1",
+  "categories": {
+    "alimentacao": {
+      "merchants": ["IFOOD", "RAPPI", "MCDONALDS", "BURGER KING", "SUBWAY", "OUTBACK", "CARREFOUR", "PAO DE ACUCAR", "ASSAI", "ATACADAO", "HORTIFRUTI", "STARBUCKS"],
+      "words": ["SUPERMERCADO", "MERCADO", "PADARIA", "RESTAURANTE", "LANCHONETE", "PIZZARIA", "ACOUGUE", "CAFE", "BAR", "SORVETERIA", "CHURRASCARIA"]
+    },
+    "moradia": {
+      "merchants": ["SABESP", "COPASA", "CEDAE", "ENEL", "CEMIG", "COPEL", "CPFL", "COMGAS", "ULTRAGAZ", "LEROY MERLIN", "TELHANORTE"],
+      "words": ["ALUGUEL", "CONDOMINIO", "ENERGIA", "SANEAMENTO", "IMOBILIARIA", "INTERNET", "MATERIAL DE CONSTRUCAO"]
+    },
+    "transporte": {
+      "merchants": ["UBER", "99APP", "99POP", "CABIFY", "IPIRANGA", "SHELL", "PETROBRAS", "SEM PARAR", "VELOE", "CONECTCAR", "LOCALIZA", "MOVIDA"],
+      "words": ["POSTO", "COMBUSTIVEL", "ESTACIONAMENTO", "PEDAGIO", "METRO", "PASSAGEM", "OFICINA", "AUTO CENTER"]
+    },
+    "saude": {
+      "merchants": ["DROGASIL", "DROGA RAIA", "DROGARIA SAO PAULO", "PACHECO", "PAGUE MENOS", "UNIMED", "AMIL", "HAPVIDA"],
+      "words": ["FARMACIA", "DROGARIA", "HOSPITAL", "CLINICA", "LABORATORIO", "DENTISTA", "ODONTO", "PSICOLOG", "OTICA"]
+    },
+    "educacao": {
+      "merchants": ["ALURA", "UDEMY", "COURSERA", "DUOLINGO", "KUMON", "WIZARD"],
+      "words": ["ESCOLA", "COLEGIO", "FACULDADE", "UNIVERSIDADE", "CURSO", "LIVRARIA", "MENSALIDADE ESCOLAR"]
+    },
+    "lazer": {
+      "merchants": ["CINEMARK", "CINEPOLIS", "INGRESSO.COM", "SYMPLA", "STEAM", "PLAYSTATION", "XBOX", "AIRBNB", "BOOKING", "DECOLAR", "LATAM", "GOL LINHAS", "AZUL LINHAS"],
+      "words": ["CINEMA", "TEATRO", "SHOW", "HOTEL", "POUSADA", "PARQUE", "INGRESSO", "VIAGEM"]
+    },
+    "assinaturas": {
+      "merchants": ["NETFLIX", "SPOTIFY", "DISNEY PLUS", "DISNEYPLUS", "HBO MAX", "PRIME VIDEO", "AMAZON PRIME", "YOUTUBE PREMIUM", "DEEZER", "GLOBOPLAY", "ICLOUD", "GOOGLE ONE", "APPLE.COM", "GYMPASS", "WELLHUB", "SMART FIT"],
+      "words": ["ASSINATURA", "MENSALIDADE", "ACADEMIA"]
+    },
+    "compras": {
+      "merchants": ["AMAZON", "MERCADOLIVRE", "MERCADO LIVRE", "SHOPEE", "SHEIN", "ALIEXPRESS", "MAGALU", "MAGAZINE LUIZA", "AMERICANAS", "CASAS BAHIA", "RENNER", "RIACHUELO", "ZARA", "DECATHLON", "KABUM"],
+      "words": ["LOJA", "MAGAZINE", "MODA", "CALCADOS", "ELETRONICOS", "MOVEIS"]
+    },
+    "tarifas": {
+      "merchants": [],
+      "words": ["ANUIDADE", "TARIFA", "JUROS", "MULTA", "IOF", "ENCARGOS", "ENCARGO", "SEGURO CARTAO"]
+    }
+  }
+}

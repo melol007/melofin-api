@@ -17,6 +17,7 @@ ROUTES = {
     "reconciliation": "/api/v1/reconciliation/ofx-csv",
     "audit": "/api/v1/audit/journal-anomalies",
     "three_way": "/api/v1/ap/three-way-match",
+    "invoice": "/api/v1/pf/fatura",
 }
 
 

@@ -71,6 +71,8 @@ class UploadedFile:
 def _content_matches(extension: str, data: bytes) -> bool:
     if extension == ".zip":
         return data.startswith(b"PK\x03\x04")
+    if extension == ".pdf":  # binário: tem bytes nulos
+        return data.startswith(b"%PDF-")
     if b"\x00" in data:
         return False
     if extension == ".xml":

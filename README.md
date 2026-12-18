@@ -22,6 +22,7 @@ A documentação interativa fica em `/docs`.
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 | `POST /api/v1/pf/financiamento` | JSON | SAC e Price, evolução do saldo e amortização extra |
 | `POST /api/v1/pf/metas` | JSON | aportes, prazo e saldo em poupança, CDB e Tesouro Selic |
+| `POST /api/v1/pf/fatura` | CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
 
 Erros seguem o formato `{"error": {"code", "message", "details": []}}`, sem stack trace. Em
 `/docs`, cada rota de envio lista os erros 400, 413, 415, 422, 429 e 500 e traz um exemplo de
@@ -79,6 +80,23 @@ mapeamento (`date_column`, `amount_column`, `decimal_format`, `date_format` e af
 - IR regressivo por aporte, IOF antes de 30 dias, poupança isenta e custódia B3 do Tesouro Selic
   (0,20% a.a. sobre o que passar de 10.000,00). As regras, com fontes e data de consulta, ficam em
   [`app/rules/pf/investments.json`](app/rules/pf/investments.json); revisar até 30/06/2027.
+
+## Raio-X da fatura
+
+Envie um ou mais arquivos no campo `files` (até 5). Opções: `purchase_sign`, `statement_date`
+(PDF com datas sem ano), `monthly_budget`, `declared_total` e as mesmas opções de CSV da
+conciliação.
+
+- Sinal normalizado: compra positiva. No CSV com os dois sinais, sem uma linha de pagamento que
+  mostre qual é a compra, é preciso informar `purchase_sign`. No OFX, débito é a compra.
+- Categorias por termos, em [`app/rules/pf/categories.json`](app/rules/pf/categories.json), com o
+  termo usado e a confiança. Sem termo conhecido: `outros`.
+- Duplicidade `confirmed` (mesmo FITID, data e valor) sai das somas; `possible` só é apontada.
+- Recorrência: mesmo estabelecimento em meses diferentes, com variação de até 10%. Atípico: acima
+  de 3 vezes a mediana e de 100,00, a partir de 8 compras.
+- PDF: só com texto (sem OCR e sem senha), até 30 páginas, em processo separado com limite de
+  15 segundos, um por vez. Linhas com data que não casam viram `issues`.
+- A exportação do relatório em PDF ainda não existe.
 
 ## Privacidade e retenção zero
 

@@ -119,7 +119,9 @@ def _normalize(header: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", plain.lower()))
 
 
-def _map_columns(headers: list[str], mapping: Mapping[str, str]) -> dict[str, int]:
+def _map_columns(
+    headers: list[str], mapping: Mapping[str, str], extra: Mapping[str, set[str]]
+) -> dict[str, int]:
     names = [_normalize(header) for header in headers]
     if len(set(names)) != len(names):
         raise CsvError("duplicated_header")
@@ -129,6 +131,7 @@ def _map_columns(headers: list[str], mapping: Mapping[str, str]) -> dict[str, in
     columns: dict[str, int] = {}
     unresolved = []
     for canonical, aliases in _ALIASES.items():
+        aliases = aliases | extra.get(canonical, set())
         if canonical in mapping:
             wanted = _normalize(mapping[canonical])
             matches = [i for i, name in enumerate(names) if name == wanted]
@@ -230,6 +233,7 @@ def parse_csv(
     decimal_format: DecimalFormat | None = None,
     date_format: DateFormat | None = None,
     encoding: Encoding = "utf-8",
+    extra_aliases: Mapping[str, set[str]] | None = None,
 ) -> CsvResult:
     text = _decode(data, encoding)
     if delimiter is None:
@@ -241,7 +245,7 @@ def parse_csv(
     if len(records) < 2:
         raise CsvError("no_data_rows")
     (_, headers), body = records[0], records[1:]
-    columns = _map_columns(headers, mapping or {})
+    columns = _map_columns(headers, mapping or {}, extra_aliases or {})
 
     complete = [cells for _, cells in body if len(cells) == len(headers)]
     if decimal_format is None:

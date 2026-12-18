@@ -4,6 +4,15 @@ de request produzem exatamente as responses abaixo."""
 import json
 
 REQUESTS = {
+    "invoice": {
+        "files": ("fatura.csv", """\
+date,title,amount
+2026-10-05,NETFLIX.COM,39.90
+2026-11-05,NETFLIX.COM,39.90
+2026-11-12,Supermercado Ficticio,250.00
+2026-11-15,Loja Ficticia - Parcela 2/3,100.00
+2026-11-20,Pagamento recebido,-300.00"""),
+    },
     "nfe": {
         "file": ("nota.xml", """\
 <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
@@ -105,6 +114,203 @@ JSON_REQUESTS = {
 }
 
 RESPONSES = {
+    "invoice": json.loads(r"""
+{
+  "rules_version": "2026.12.18-1",
+  "files": [
+    {
+      "index": 0,
+      "kind": "csv",
+      "sha256": "48a1d97c33462eb11968beef0b7e6510f921ed9870e647ba7a1e5e260a52f1e1",
+      "status": "read",
+      "entries": 5
+    }
+  ],
+  "summary": {
+    "period_start": "2026-10-05",
+    "period_end": "2026-11-20",
+    "purchases": "429.80",
+    "refunds": "0.00",
+    "net_spending": "429.80",
+    "payments": "300.00",
+    "future_installments": "100.00",
+    "declared_total": null,
+    "difference_to_declared": null
+  },
+  "by_category": [
+    {
+      "name": "alimentacao",
+      "total": "250.00",
+      "count": 1,
+      "percent": "58.17"
+    },
+    {
+      "name": "compras",
+      "total": "100.00",
+      "count": 1,
+      "percent": "23.27"
+    },
+    {
+      "name": "assinaturas",
+      "total": "79.80",
+      "count": 2,
+      "percent": "18.57"
+    }
+  ],
+  "by_month": [
+    {
+      "name": "2026-10",
+      "total": "39.90",
+      "count": 1,
+      "percent": "9.28"
+    },
+    {
+      "name": "2026-11",
+      "total": "389.90",
+      "count": 3,
+      "percent": "90.72"
+    }
+  ],
+  "top_merchants": [
+    {
+      "name": "SUPERMERCADO FICTICIO",
+      "total": "250.00",
+      "count": 1,
+      "percent": "58.17"
+    },
+    {
+      "name": "LOJA FICTICIA",
+      "total": "100.00",
+      "count": 1,
+      "percent": "23.27"
+    },
+    {
+      "name": "NETFLIX.COM",
+      "total": "79.80",
+      "count": 2,
+      "percent": "18.57"
+    }
+  ],
+  "top_merchants_percent": "100.00",
+  "recurring": [
+    {
+      "merchant": "NETFLIX.COM",
+      "months": [
+        "2026-10",
+        "2026-11"
+      ],
+      "typical_amount": "39.90",
+      "confidence": "medium",
+      "entries": [
+        0,
+        1
+      ]
+    }
+  ],
+  "atypical": [],
+  "budget": [],
+  "entries": [
+    {
+      "id": 0,
+      "file": 0,
+      "position": 2,
+      "date": "2026-10-05",
+      "amount": "39.90",
+      "description": "NETFLIX.COM",
+      "merchant": "NETFLIX.COM",
+      "kind": "purchase",
+      "category": "assinaturas",
+      "category_confidence": "high",
+      "matched_rule": "NETFLIX",
+      "installment_number": null,
+      "installment_total": null,
+      "duplicate_of": null,
+      "duplicate_status": null,
+      "atypical": false
+    },
+    {
+      "id": 1,
+      "file": 0,
+      "position": 3,
+      "date": "2026-11-05",
+      "amount": "39.90",
+      "description": "NETFLIX.COM",
+      "merchant": "NETFLIX.COM",
+      "kind": "purchase",
+      "category": "assinaturas",
+      "category_confidence": "high",
+      "matched_rule": "NETFLIX",
+      "installment_number": null,
+      "installment_total": null,
+      "duplicate_of": null,
+      "duplicate_status": null,
+      "atypical": false
+    },
+    {
+      "id": 2,
+      "file": 0,
+      "position": 4,
+      "date": "2026-11-12",
+      "amount": "250.00",
+      "description": "Supermercado Ficticio",
+      "merchant": "SUPERMERCADO FICTICIO",
+      "kind": "purchase",
+      "category": "alimentacao",
+      "category_confidence": "medium",
+      "matched_rule": "SUPERMERCADO",
+      "installment_number": null,
+      "installment_total": null,
+      "duplicate_of": null,
+      "duplicate_status": null,
+      "atypical": false
+    },
+    {
+      "id": 3,
+      "file": 0,
+      "position": 5,
+      "date": "2026-11-15",
+      "amount": "100.00",
+      "description": "Loja Ficticia - Parcela 2/3",
+      "merchant": "LOJA FICTICIA",
+      "kind": "purchase",
+      "category": "compras",
+      "category_confidence": "medium",
+      "matched_rule": "LOJA",
+      "installment_number": 2,
+      "installment_total": 3,
+      "duplicate_of": null,
+      "duplicate_status": null,
+      "atypical": false
+    },
+    {
+      "id": 4,
+      "file": 0,
+      "position": 6,
+      "date": "2026-11-20",
+      "amount": "-300.00",
+      "description": "Pagamento recebido",
+      "merchant": "PAGAMENTO RECEBIDO",
+      "kind": "payment",
+      "category": "outros",
+      "category_confidence": "low",
+      "matched_rule": null,
+      "installment_number": null,
+      "installment_total": null,
+      "duplicate_of": null,
+      "duplicate_status": null,
+      "atypical": false
+    }
+  ],
+  "issues": [],
+  "limitations": [
+    "Categorias são sugeridas por termos na descrição e podem estar erradas.",
+    "PDF é lido por texto, sem OCR; o leiaute pode fazer linhas passarem despercebidas. Confira o total com o da fatura.",
+    "Recorrências, valores atípicos e parcelas futuras são indícios, não confirmação.",
+    "Nada é armazenado: cada envio é analisado sozinho. Não é recomendação financeira."
+  ]
+}
+"""),
+
     "nfe": json.loads(r"""
 {
   "rules_version": "2026.12.18-1",
