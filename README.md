@@ -25,6 +25,7 @@ A documentação interativa fica em `/docs`.
 | `POST /api/v1/pf/fatura` | `files`: CSV, OFX, QFX ou PDF | categorias, parcelas, duplicidades, recorrências |
 | `POST /api/v1/pf/{financiamento,metas,fatura}/pdf` | igual à análise | relatório em PDF |
 | `POST /api/v1/pf/fatura/excel` | igual à fatura | planilha `.xlsx` com fórmulas e gráficos |
+| `GET /api/v1/educacao/guia-pdf` | — | Guia Prático de Investimentos para Iniciantes em PDF |
 | `GET /api/v1/market/quotes` | — | cotações de demonstração, isoladas dos módulos contábeis |
 | `GET /api/v1/market/currencies` | — | dólar, euro, libra, bitcoin e ethereum em reais |
 | `GET /api/v1/market/indicators` | — | meta Selic, CDI, IPCA e TR (Banco Central) |

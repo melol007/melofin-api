@@ -5,7 +5,19 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.api import ap, audit, fiscal, market, market_data, pf, pf_invoice, pf_reports, reconciliation, rtc
+from app.api import (
+    ap,
+    audit,
+    education,
+    fiscal,
+    market,
+    market_data,
+    pf,
+    pf_invoice,
+    pf_reports,
+    reconciliation,
+    rtc,
+)
 from app.core.config import APP_VERSION
 
 
@@ -33,6 +45,7 @@ api_v1_router.include_router(market_data.router)
 api_v1_router.include_router(pf.router)
 api_v1_router.include_router(pf_invoice.router)
 api_v1_router.include_router(pf_reports.router)
+api_v1_router.include_router(education.router)
 
 
 @api_v1_router.get("/health", tags=["health"], summary="Metadados mínimos de saúde")
