@@ -9,7 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from app.modules.pf.goals import build_products, project
 from app.modules.reports.document import Report, money, number
 
-CONTENT_VERSION = "2026.12.18-1"
+CONTENT_VERSION = "2026.12.18-2"
 SELIC, TR, CDI = Decimal("13.75"), Decimal("0.1417"), Decimal("13.65")
 INFLATION = Decimal("4.50")
 AMOUNT = Decimal("1000.00")
@@ -104,7 +104,7 @@ def education_guide(now: datetime | None = None) -> bytes:
         [
             ["Tesouro Selic", "Diária", "Baixo", "Tabela regressiva", "Reserva"],
             ["CDB 100% CDI", "Varia por título", "Baixo, com FGC", "Tabela regressiva", "Reserva, se diário"],
-            ["LCI / LCA", "Após carência", "Baixo, com FGC", "Isenta", "Médio prazo"],
+            ["LCI / LCA", "Após carência", "Baixo, com FGC", "Depende da emissão**", "Médio prazo"],
             ["Ações", "Venda em bolsa", "Alto", "15% sobre o lucro*", "Longo prazo"],
             ["FIIs", "Venda em bolsa", "Médio a alto", "Renda isenta*", "Renda mensal"],
         ],
@@ -114,6 +114,12 @@ def education_guide(now: datetime | None = None) -> bytes:
         "* Ações: em operações comuns, há isenção quando as vendas do mês somam até R$ 20 mil; "
         "day trade paga 20%. FIIs: o rendimento mensal é isento quando o fundo cumpre os "
         "requisitos legais; o lucro na venda das cotas paga 20%.", 8,
+    )
+    report.paragraph(
+        "** LCI e LCA emitidas e integralizadas até 31/12/2026 são isentas de IR para pessoa "
+        "física, mesmo se negociadas depois. As emitidas a partir de 01/01/2027 têm IR retido "
+        "de 5% sobre o rendimento (Lei 15.588/2026, arts. 36, 38 e 40). A mudança também "
+        "vale para CRI e CRA.", 8,
     )
     report.paragraph("Tabela regressiva do Imposto de Renda (sobre o rendimento):")
     report.table(

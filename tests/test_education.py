@@ -25,6 +25,9 @@ def test_guide_is_a_pdf_with_every_block(client):
     text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
     for expected in ("Selic", "IPCA", "CVM", "FGC", "LCI / LCA", "Checklist", "Não é recomendação"):
         assert expected in text
+    flat = " ".join(text.split())
+    for expected in ("até 31/12/2026", "a partir de 01/01/2027", "IR retido de 5%", "Lei 15.588/2026"):
+        assert expected in flat
 
 
 def test_examples_follow_the_tax_rules():
